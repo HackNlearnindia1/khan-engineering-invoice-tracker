@@ -11,17 +11,17 @@
 <p>Demo workspace. Use sample invoices. Updates are shared between the two pages in this browser.</p>
 <div class="top"><h1 id="title">Invoice Tracking</h1><div class="top" id="adminActions" hidden><button id="company" class="secondary">+ Add Company</button><button id="project" class="secondary">+ Add Project</button><button id="engineer" class="secondary">+ Add Engineer</button><button id="po" class="secondary">+ Add PO</button><button id="history" class="secondary">Invoice History</button><button id="assignments" class="secondary">Assignment Records</button><button id="create">+ Add Invoice</button></div></div>
 <div id="metrics" class="metrics"></div>
-<div class="filters"><label><span class="visually-hidden">Search invoices</span><input id="search" placeholder="Search invoice, PO/CRO or project"></label><label><span class="visually-hidden">Status</span><select id="filter"></select></label><label>Company<select id="companyFilter" aria-label="Filter by company"></select></label></div>
+<div class="filters"><label><span class="visually-hidden">Search invoices</span><input id="search" placeholder="Search invoice, PO/CRO, project or vendor"></label><label><span class="visually-hidden">Status</span><select id="filter"></select></label><label>Company<select id="companyFilter" aria-label="Filter by company"></select></label></div>
 <p id="message" class="message" role="status"></p>
-<div class="table"><table><thead><tr><th>Project</th><th>PO/CRO</th><th>Invoice</th><th>Company</th><th>Invoice Date</th><th>Amount</th><th>SS Number</th><th>Current Status</th><th>Pending With</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table><p id="empty" class="empty" hidden>No invoices match this view.</p></div>
+<div class="table"><table><thead><tr><th>Project</th><th>PO/CRO</th><th>Invoice</th><th>Client Company</th><th>Vendor</th><th>Invoice Date</th><th>Amount</th><th>SS Number</th><th>Current Status</th><th>Pending With</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table><p id="empty" class="empty" hidden>No invoices match this view.</p></div>
 </main>
 <dialog id="dialog"><div class="top"><h2 id="dialogTitle">Invoice Details</h2><button id="close" class="secondary" type="button">Close</button></div><div id="details"></div><form id="form"><div id="fields" class="fields"></div><p id="error" class="message" role="alert"></p><button id="save">Save</button></form></dialog>
 <dialog id="assignmentDialog" aria-labelledby="assignmentTitle" style="max-width:980px">
 <div class="top"><h2 id="assignmentTitle">Assignment Records</h2><button id="closeAssignments" type="button" class="secondary">Back to Dashboard</button></div>
-<label>Search assignments<input id="assignmentSearch" placeholder="Company, project, PO, invoice or engineer email"></label>
+<label>Search assignments<input id="assignmentSearch" placeholder="Client, vendor, project, PO, invoice or engineer email"></label>
 <div class="table"><table><thead><tr id="recordHeaders"></tr></thead><tbody id="assignmentRows"></tbody></table><p id="assignmentEmpty" class="empty" hidden>No records match.</p></div>
 </dialog>
-<script src="./demo.js?v=5"></script>
+<script src="./demo.js?v=6"></script>
 <script>
 const get = id => document.getElementById(id);
 const make = (tag,text) => { const node=document.createElement(tag); if(text!=null) node.textContent=text; return node; };
@@ -43,7 +43,7 @@ const statusLabels={
 const statusLabel=status=>statusLabels[status]||status;
 const canAct=rule=>rule && (rule[0]==='both'||rule[0]===state.role);
 const eventNames={create:'Invoice received',acs_done:'SS Submitted',acs_update:'SS Updated',acs_approve:'Previous SS Approval',vim_submit:'VIM Submitted',vim_update:'VIM Number Updated',vim_approve:'VIM Approved',pay:'Payment recorded'};
-const labels=['Project','PO/CRO','Invoice','Company','Invoice Date','Amount','SS Number','Current Status','Pending With','Action'];
+const labels=['Project','PO/CRO','Invoice','Client Company','Vendor','Invoice Date','Amount','SS Number','Current Status','Pending With','Action'];
 const money=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'});
 const rupees=value=>typeof value==='number'?money.format(value):value;
 const date=value=>typeof value==='string' && /^\d{4}-\d{2}-\d{2}/.test(value)?value.slice(0,10).split('-').reverse().join('-'):value;
@@ -70,7 +70,7 @@ function render(){
  get('rows').replaceChildren();
  const query=get('search').value.trim().toLowerCase();
  const status=get('filter').value;
- const visible=invoices.filter(item=>(status==='All statuses'||item.status===status)&&[item.project,item.po,item.invoice,item.company,item.engineerEmail,item.acs,item.vim].some(value=>String(value??'').toLowerCase().includes(query)));
+ const visible=invoices.filter(item=>(status==='All statuses'||item.status===status)&&[item.project,item.po,item.invoice,item.company,item.vendor,item.engineerEmail,item.acs,item.vim].some(value=>String(value??'').toLowerCase().includes(query)));
  get('empty').hidden=visible.length>0;
  for(const item of visible){
   const row=make('tr');
@@ -78,7 +78,7 @@ function render(){
   const pending=rule?(rule[0]==='both'?'Khan Admin / Riddhi User':rule[0]==='khan'?'Khan Engineering':'Riddhi ERP'):item.status==='Paid'?'Complete':'Review';
   const badge=make('span',statusLabel(item.status));badge.className='badge'+(item.status==='Paid'?' paid':'');
   const action=make('button',canAct(rule)?rule[2]:'View Details');action.onclick=()=>openInvoice(item);
-  [item.project,item.po,item.invoice,item.company,date(item.date),rupees(item.amount),item.acs,badge,pending,action].forEach((value,index)=>{
+  [item.project,item.po,item.invoice,item.company,item.vendor||null,date(item.date),rupees(item.amount),item.acs,badge,pending,action].forEach((value,index)=>{
    const cell=make('td');cell.dataset.label=labels[index];cell.append(value??'—');row.append(cell);
   });
   get('rows').append(row);
@@ -112,7 +112,7 @@ function openInvoice(item){
  const rule=rules[item.status], allowed=canAct(rule);
  show('Invoice '+item.invoice,allowed?rule[1]:null,allowed?rule[3]:[],item);
  const detail=make('div');detail.className='detail';
- const values={'Company':item.company,'Engineer email':item.engineerEmail,'Project':item.project,'PO/CRO':item.po,'Invoice date':date(item.date),'Invoice amount':rupees(item.amount),
+ const values={'Client company':item.company,'Vendor / Intermediary':item.vendor||null,'Engineer email':item.engineerEmail,'Project':item.project,'PO/CRO':item.po,'Invoice date':date(item.date),'Invoice amount':rupees(item.amount),
  'Current status':statusLabel(item.status),'SS submitted':date(item.aribaDate),'SS number':item.acs,'SS date':date(item.acsDate),'VIM submitted':date(item.vimSubmittedDate),'VIM / BIN number':item.vim,'VIM date':date(item.vimDate),
  'Original SES':item.ses,'Original SES date':date(item.sesDate),'Original VIM':item.legacyVim,'Original VIM date':date(item.legacyVimDate),'Original payment status':item.legacyPayment,
  'Paid amount':rupees(item.paidAmount),'Outstanding':typeof item.amount==='number'?rupees(item.amount-(item.paidAmount||0)):null,'Payment date':date(item.paymentDate),'Payment reference':item.paymentRef,'Approver email':item.approver,'Remarks':item.remarks};
@@ -147,7 +147,7 @@ get('engineer').onclick=()=>show('Add Engineer','add_engineer',[companyField(),[
 get('po').onclick=()=>{
  if(!state.projects.length||!state.engineers.length){get('message').textContent='Add a project and an engineer first.';return;}
  const projects=state.projects.map(row=>[row.id,row.company+' · '+row.name]);
- show('Add Purchase Order','add_po',[['projectId','select',true,projects],['PO number'],['engineerId','select']]);
+ show('Add Purchase Order','add_po',[['projectId','select',true,projects],['PO number'],['vendor / intermediary','text',false],['engineerId','select']]);
  const project=get('form').elements.namedItem('projectId');
  const engineers=get('form').elements.namedItem('engineerId');
  project.onchange=()=>{
@@ -184,7 +184,7 @@ get('create').onclick=()=>{
   project.onchange();
  };
  project.onchange=()=>{
-  setChoices(po,'Select PO',state.orders.filter(row=>row.projectId===project.value).map(row=>[row.id,row.number]));
+  setChoices(po,'Select PO',state.orders.filter(row=>row.projectId===project.value).map(row=>[row.id,[row.number,row.vendor].filter(Boolean).join(' · ')]));
   po.onchange();
  };
  po.onchange=()=>{
@@ -199,23 +199,23 @@ get('create').onclick=()=>{
 function renderAssignments(){
  const historyView=recordsMode==='history';
  const headers=historyView
-  ? ['Company','Project','PO/CRO','Invoice','Engineer email','Action','Status','Updated by','Date and time']
-  : ['Company','Project','PO/CRO','Invoice','Engineer email','Record','Assigned on'];
+  ? ['Client Company','Vendor','Project','PO/CRO','Invoice','Engineer email','Action','Status','Updated by','Date and time']
+  : ['Client Company','Vendor','Project','PO/CRO','Invoice','Engineer email','Record','Assigned on'];
  get('recordHeaders').replaceChildren(...headers.map(text=>make('th',text)));
  const created=new Map(state.history.filter(event=>event[2]==='create').map(event=>[event[0],event[3]]));
  const invoices=state.invoices.map(row=>[
-  row.company,row.project,row.po,row.invoice,row.engineerEmail,'Invoice assignment',date(created.get(row.id))
+  row.company,row.vendor||null,row.project,row.po,row.invoice,row.engineerEmail,'Invoice assignment',date(created.get(row.id))
  ]);
  const orders=state.orders.map(order=>{
   const project=state.projects.find(row=>row.id===order.projectId);
   const engineer=state.engineers.find(row=>row.id===order.engineerId);
-  return [project?.company,project?.name,order.number,null,engineer?.email,'PO default',null];
+  return [project?.company,order.vendor||null,project?.name,order.number,null,engineer?.email,'PO default',null];
  });
  const query=get('assignmentSearch').value.trim().toLowerCase();
  const invoiceById=new Map(state.invoices.map(row=>[row.id,row]));
  const history=[...state.history].reverse().flatMap(([id,role,action,time,status])=>{
   const invoice=invoiceById.get(id);
-  return invoice?[[invoice.company,invoice.project,invoice.po,invoice.invoice,invoice.engineerEmail,
+  return invoice?[[invoice.company,invoice.vendor||null,invoice.project,invoice.po,invoice.invoice,invoice.engineerEmail,
    eventNames[action]||action,statusLabel(status),role==='khan'?'Khan Admin':'Riddhi User',new Date(time).toLocaleString()]]:[];
  });
  const company=get('companyFilter').value.toLowerCase();
