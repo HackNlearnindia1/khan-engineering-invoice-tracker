@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Invoice Tracking | Riddhi ERP</title>
+<style>
+:root{font:16px system-ui,sans-serif;color:#192843;background:#eef2f8}*{box-sizing:border-box}body{margin:0}header{background:#11253f;color:white;padding:18px max(4vw,16px);display:flex;justify-content:space-between;gap:12px;align-items:center}header a{color:#fff}main{max-width:1440px;margin:auto;padding:24px max(4vw,16px)}h1{margin:0 0 18px}h2{margin-top:0}.top,.filters,.fields,.metrics{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px}.top{justify-content:space-between}.metrics button{background:white;color:#173961;text-align:left;flex:1;min-width:150px;border:1px solid #ccd8e6}.metrics strong{display:block;font-size:1.4rem}button,input,select,textarea{font:inherit;border-radius:7px;padding:9px 12px}input,select,textarea{border:1px solid #abbad0;width:100%}.filters input{flex:2 1 220px}.filters select{flex:1 1 165px}button,.button{background:#1859bd;color:white;border:0;cursor:pointer;font:inherit;border-radius:7px;padding:9px 12px;display:inline-block;text-decoration:none}button:disabled{opacity:.5;cursor:wait}button.secondary{background:#e8eef8;color:#19395f}.table{overflow-x:auto;background:white;border:1px solid #d6dfea;border-radius:12px}table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:12px;border-bottom:1px solid #e2e8f0}th{background:#e4ecf6;white-space:nowrap}.badge{display:inline-block;background:#fff0ca;color:#654300;padding:4px 8px;border-radius:12px}.badge.paid{background:#dcfce7;color:#14532d}dialog{max-width:680px;width:calc(100% - 24px);border:0;border-radius:14px;padding:22px;color:#192843}dialog::backdrop{background:#0f213a99}label{display:grid;gap:5px;flex:1 1 210px}.detail{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:16px 0}.detail span{display:block;color:#425471;font-size:.86rem}.empty{padding:20px}.message{color:#8f2c20}.visually-hidden{position:absolute;clip-path:inset(50%)}[hidden]{display:none!important}@media(max-width:650px){header{flex-wrap:wrap}.table{background:transparent;border:0}table,tbody,tr,td{display:block}thead{position:absolute;clip-path:inset(50%)}tr{background:#fff;border:1px solid #d6dfea;border-radius:10px;margin-bottom:10px;padding:8px}td{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px;text-align:right;overflow-wrap:anywhere}td::before{content:attr(data-label);color:#425471;text-align:left}td:last-child{border:0}}
+</style>
+<header><strong id="brand">Riddhi ERP</strong><nav><a href="./admin.html">Khan Admin</a> · <a href="./user.html">Riddhi User</a></nav></header>
+<main>
+<p>Demo workspace. Use sample invoices. Updates are shared between the two pages in this browser.</p>
+<div class="top"><h1 id="title">Invoice Tracking</h1><button id="create" hidden>+ Upload Invoice</button></div>
+<div id="metrics" class="metrics"></div>
+<div class="filters"><label><span class="visually-hidden">Search invoices</span><input id="search" placeholder="Search invoice, PO/CRO or project"></label><label><span class="visually-hidden">Status</span><select id="filter"></select></label></div>
+<p id="message" class="message" role="status"></p>
+<div class="table"><table><thead><tr><th>Project</th><th>PO/CRO</th><th>Invoice</th><th>Invoice Date</th><th>Amount</th><th>Current Status</th><th>Pending With</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table><p id="empty" class="empty" hidden>No invoices match this view.</p></div>
+</main>
+<dialog id="dialog"><div class="top"><h2 id="dialogTitle">Invoice Details</h2><button id="close" class="secondary" type="button">Close</button></div><div id="details"></div><form id="form"><div id="fields" class="fields"></div><p id="error" class="message" role="alert"></p><button id="save">Save</button></form></dialog>
+<script src="./demo.js"></script>
+<script>
+const get = id => document.getElementById(id);
+const make = (tag,text) => { const node=document.createElement(tag); if(text!=null) node.textContent=text; return node; };
+const statuses=['Pending Submission','ACS Pending','Pending ACS Approval','Create VIM','Pending VIM Approval','Payment Pending','Partially Paid','Paid','Imported · Review'];
+const rules={
+ 'Pending Submission':['entry','acs_done','Mark ACS Done',[['Ariba submission date','date']]],
+ 'ACS Pending':['entry','acs_update','Update ACS Number',[['ACS number'],['ACS date','date']]],
+ 'Pending ACS Approval':['khan','acs_approve','Record ACS Approval',[]],
+ 'Create VIM':['entry','vim_submit','Submit VIM',[['VIM number'],['VIM date','date']]],
+ 'Pending VIM Approval':['khan','vim_approve','Record VIM Approval',[]],
+ 'Payment Pending':['khan','pay','Record Payment',[['payment amount','number'],['payment date','date'],['payment reference']]],
+};
+rules['Partially Paid']=rules['Payment Pending'];
+const eventNames={create:'Invoice received',acs_done:'ACS Done',acs_update:'ACS Updated',acs_approve:'ACS Approved',vim_submit:'VIM Submitted',vim_approve:'VIM Approved',pay:'Payment recorded'};
+const labels=['Project','PO/CRO','Invoice','Invoice Date','Amount','Current Status','Pending With','Action'];
+const money=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'});
+const rupees=value=>typeof value==='number'?money.format(value):value;
+const date=value=>typeof value==='string' && /^\d{4}-\d{2}-\d{2}/.test(value)?value.slice(0,10).split('-').reverse().join('-'):value;
+let state={invoices:[],history:[]}, active, busy=false;
+for(const status of ['All statuses',...statuses]) get('filter').append(make('option',status));
+function render(){
+ const khan=state.role==='khan';
+ get('brand').textContent=khan?'Khan Engineering':'Riddhi ERP';
+ get('title').textContent=khan?'Invoice Pipeline':'Invoice Inbox';
+ get('create').hidden=!khan;
+ get('metrics').replaceChildren();
+ for(const status of khan?['Pending ACS Approval','Pending VIM Approval','Payment Pending','Partially Paid']:['Pending Submission','ACS Pending','Create VIM']){
+  const card=make('button',status);
+  card.append(make('strong',state.invoices.filter(item=>item.status===status).length));
+  card.onclick=()=>{get('filter').value=status;render();};
+  get('metrics').append(card);
+ }
+ get('rows').replaceChildren();
+ const query=get('search').value.trim().toLowerCase();
+ const status=get('filter').value;
+ const visible=state.invoices.filter(item=>(status==='All statuses'||item.status===status)&&[item.project,item.po,item.invoice,item.company].some(value=>String(value??'').toLowerCase().includes(query)));
+ get('empty').hidden=visible.length>0;
+ for(const item of visible){
+  const row=make('tr');
+  const rule=rules[item.status];
+  const pending=rule?(rule[0]==='khan'?'Khan Engineering':'Riddhi ERP'):item.status==='Paid'?'Complete':'Review';
+  const badge=make('span',item.status);badge.className='badge'+(item.status==='Paid'?' paid':'');
+  const action=make('button',rule?.[0]===state.role?rule[2]:'View Details');action.onclick=()=>openInvoice(item);
+  [item.project,item.po,item.invoice,date(item.date),rupees(item.amount),badge,pending,action].forEach((value,index)=>{
+   const cell=make('td');cell.dataset.label=labels[index];cell.append(value??'—');row.append(cell);
+  });
+  get('rows').append(row);
+ }
+}
+async function load(){
+ const response=await demoRequest();
+ if(!response.ok) throw Error('Could not load invoices.');
+ state=await response.json();render();
+}
+function fields(spec){
+ get('fields').replaceChildren();
+ for(const [name,type='text',required=true] of spec){
+  const label=make('label',name[0].toUpperCase()+name.slice(1));
+  const input=make('input');input.name=name;input.type=type;input.required=required;
+  if(type==='number'){input.min='0.01';input.step='0.01';}
+  if(type==='file')input.accept='application/pdf,.pdf';
+  label.append(input);get('fields').append(label);
+ }
+}
+function show(title,action,spec,invoice){
+ active={action,invoice};get('dialogTitle').textContent=title;get('details').replaceChildren();get('error').textContent='';
+ get('form').hidden=!action;get('save').textContent=action==='create'?'Send Invoice':rules[invoice?.status]?.[2]||'Save';
+ fields(spec);get('dialog').showModal();
+}
+function openInvoice(item){
+ const rule=rules[item.status], allowed=rule?.[0]===state.role;
+ show('Invoice '+item.invoice,allowed?rule[1]:null,allowed?rule[3]:[],item);
+ const detail=make('div');detail.className='detail';
+ const values={'Company':item.company,'Project':item.project,'PO/CRO':item.po,'Invoice date':date(item.date),'Invoice amount':rupees(item.amount),
+ 'Current status':item.status,'Ariba submitted':date(item.aribaDate),'ACS number':item.acs,'ACS date':date(item.acsDate),'VIM number':item.vim,'VIM date':date(item.vimDate),
+ 'Original SES':item.ses,'Original SES date':date(item.sesDate),'Original VIM':item.legacyVim,'Original VIM date':date(item.legacyVimDate),'Original payment status':item.legacyPayment,
+ 'Paid amount':rupees(item.paidAmount),'Payment date':date(item.paymentDate),'Payment reference':item.paymentRef,'Approver email':item.approver,'Remarks':item.remarks};
+ for(const [key,value] of Object.entries(values)){const node=make('div');node.append(make('span',key),value??'—');detail.append(node);}
+ const details=get('details');details.append(detail);
+ if(item.pdf){const pdf=make('a','Download Invoice PDF');pdf.href=item.pdf;pdf.download='sample-invoice.pdf';pdf.className='button';details.append(pdf);}
+ const history=state.history.filter(entry=>entry[0]===item.id);
+ if(history.length){details.append(make('h3','Update history'));const list=make('ol');
+  for(const [,role,action,time,status] of history)list.append(make('li',[eventNames[action]||action,role==='khan'?'Khan Engineering':'Riddhi ERP',new Date(time).toLocaleString(),status].filter(Boolean).join(' · ')));
+  details.append(list);
+ }
+}
+get('search').oninput=render;get('filter').onchange=render;
+get('close').onclick=()=>get('dialog').close();
+get('create').onclick=()=>show('Upload Invoice','create',[['company'],['project'],['po'],['invoice'],['invoice date','date'],['amount','number'],['attachment','file'],['remarks','text',false]]);
+get('form').onsubmit=async event=>{
+ event.preventDefault();if(busy)return;busy=true;get('save').disabled=true;get('error').textContent='';
+ try{
+  const body=Object.fromEntries(new FormData(event.target));body.action=active.action;
+  if(active.invoice){body.id=active.invoice.id;body.version=active.invoice.version;}
+  if(body.attachment){
+   if(body.attachment.size>2000000)throw Error('Invoice PDF must be 2 MB or smaller.');
+   body.attachment=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(Error('Could not read PDF.'));reader.readAsDataURL(body.attachment);});
+  }
+  const response=await demoRequest(body);
+  const result=await response.json();if(!response.ok)throw Error(result.error||'Save failed.');
+  get('dialog').close();get('message').textContent='Saved in demo workspace.';
+  await load().catch(()=>get('message').textContent='Saved in demo workspace. Refresh to load the latest status.');
+ }catch(error){get('error').textContent=error.message;}finally{busy=false;get('save').disabled=false;}
+};
+window.addEventListener('storage',()=>load().catch(()=>{}));
+load().catch(error=>get('message').textContent=error.message);
+setInterval(()=>{if(!document.hidden&&!busy)load().catch(()=>{});},20000);
+</script>
+</html>

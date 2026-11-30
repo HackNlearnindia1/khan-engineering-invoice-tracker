@@ -1,0 +1,83 @@
+const demoRole = location.pathname.endsWith('/admin.html') ? 'khan' : 'entry';
+const storageKey = 'khan-pages-demo-v1';
+const demoSteps = {
+ acs_done:['entry','Pending Submission','ACS Pending'],
+ acs_update:['entry','ACS Pending','Pending ACS Approval'],
+ acs_approve:['khan','Pending ACS Approval','Create VIM'],
+ vim_submit:['entry','Create VIM','Pending VIM Approval'],
+ vim_approve:['khan','Pending VIM Approval','Payment Pending'],
+ pay:['khan','Payment Pending','Paid']
+};
+function demoRead(){
+ const saved=localStorage.getItem(storageKey);
+ if(saved)return JSON.parse(saved);
+ const invoice={id:'demo-1',company:'Sample Engineering',project:'Workshop Expansion',po:'PO-DEMO-101',invoice:'INV-DEMO-001',date:'2026-11-30',amount:85000,status:'Pending Submission',version:1,pdf:'./sample-invoice.pdf'};
+ return {invoices:[invoice],history:[[invoice.id,'khan','create','2026-11-30T09:00:00Z',invoice.status]]};
+}
+function required(body,key){
+ const value=String(body[key]??'').trim();
+ if(!value)throw Error('Enter '+key+'.');
+ return value;
+}
+function cents(body,key){
+ const value=required(body,key);
+ if(!/^\d{1,12}(\.\d{1,2})?$/.test(value)||Number(value)<=0)throw Error('Enter a valid '+key+'.');
+ return Math.round(Number(value)*100);
+}
+function applyDemo(data,body){
+ const action=body.action;
+ let invoice;
+ if(action==='create'){
+  if(demoRole!=='khan')throw Error('Upload invoices from Khan Admin.');
+  const company=required(body,'company'),po=required(body,'po'),number=required(body,'invoice');
+  if(data.invoices.some(row=>[row.company,row.po,row.invoice].every((value,index)=>value.toLowerCase()===[company,po,number][index].toLowerCase())))throw Error('This invoice already exists for this PO.');
+  const attachment=required(body,'attachment');
+  if(!attachment.startsWith('JVBERi0')||attachment.length>2800000)throw Error('Choose a sample PDF up to 2 MB.');
+  invoice={id:crypto.randomUUID(),company,po,invoice:number,project:required(body,'project'),date:required(body,'invoice date'),amount:cents(body,'amount')/100,remarks:body.remarks,pdf:'data:application/pdf;base64,'+attachment,status:'Pending Submission',version:1};
+  data.invoices.push(invoice);
+ }else{
+  invoice=data.invoices.find(row=>row.id===body.id);
+  if(!invoice||invoice.version!==body.version)throw Error('Invoice changed. Reopen the record.');
+  const step=demoSteps[action];
+  const partial=action==='pay'&&invoice.status==='Partially Paid';
+  if(!step||step[0]!==demoRole||(!partial&&step[1]!==invoice.status))throw Error('This action is unavailable for the current stage.');
+  invoice.status=step[2];
+  invoice.version++;
+  if(action==='acs_done')invoice.aribaDate=required(body,'Ariba submission date');
+  if(action==='acs_update'){
+   invoice.acs=required(body,'ACS number');
+   invoice.acsDate=required(body,'ACS date');
+  }
+  if(action==='vim_submit'){
+   invoice.vim=required(body,'VIM number');
+   invoice.vimDate=required(body,'VIM date');
+  }
+  if(action==='pay'){
+   const paid=Math.round((invoice.paidAmount||0)*100)+cents(body,'payment amount');
+   const due=Math.round(invoice.amount*100);
+   if(paid>due)throw Error('Payment exceeds the remaining balance.');
+   const ref=required(body,'payment reference');
+   const refs=invoice.paymentReferences||[];
+   if(refs.includes(ref.toLowerCase()))throw Error('Payment reference already recorded.');
+   invoice.paymentReferences=[...refs,ref.toLowerCase()];
+   invoice.paidAmount=paid/100;
+   invoice.paymentDate=required(body,'payment date');
+   invoice.paymentRef=ref;
+   invoice.status=paid===due?'Paid':'Partially Paid';
+  }
+ }
+ data.history.push([invoice.id,demoRole,action,new Date().toISOString(),invoice.status]);
+}
+async function demoRequest(body){
+ try{
+  const snapshot=demoRead();
+  if(body){
+   applyDemo(snapshot,body);
+   localStorage.setItem(storageKey,JSON.stringify(snapshot));
+  }
+  return {ok:true,json:async()=>({role:demoRole,...snapshot})};
+ }catch(error){
+  const message=error.name==='QuotaExceededError'?'Demo storage is full. Use a smaller sample PDF.':error.message;
+  return {ok:false,json:async()=>({error:message})};
+ }
+}
