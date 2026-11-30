@@ -7,6 +7,7 @@
 :root{font:16px system-ui,sans-serif;color:#192843;background:#eef2f8}*{box-sizing:border-box}body{margin:0}header{background:#11253f;color:white;padding:18px max(4vw,16px);display:flex;justify-content:space-between;gap:12px;align-items:center}header a{color:#fff}main{max-width:1440px;margin:auto;padding:24px max(4vw,16px)}h1{margin:0 0 18px}h2{margin-top:0}.top,.filters,.fields,.metrics{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px}.top{justify-content:space-between}.metrics button{background:white;color:#173961;text-align:left;flex:1;min-width:150px;border:1px solid #ccd8e6}.metrics strong{display:block;font-size:1.4rem}button,input,select,textarea{font:inherit;border-radius:7px;padding:9px 12px}input,select,textarea{border:1px solid #abbad0;width:100%}.filters input{flex:2 1 220px}.filters select{flex:1 1 165px}button,.button{background:#1859bd;color:white;border:0;cursor:pointer;font:inherit;border-radius:7px;padding:9px 12px;display:inline-block;text-decoration:none}button:disabled{opacity:.5;cursor:wait}button.secondary{background:#e8eef8;color:#19395f}.table{overflow-x:auto;background:white;border:1px solid #d6dfea;border-radius:12px}table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:12px;border-bottom:1px solid #e2e8f0}th{background:#e4ecf6;white-space:nowrap}.badge{display:inline-block;background:#fff0ca;color:#654300;padding:4px 8px;border-radius:12px}.badge.paid{background:#dcfce7;color:#14532d}dialog{max-width:680px;width:calc(100% - 24px);border:0;border-radius:14px;padding:22px;color:#192843}dialog::backdrop{background:#0f213a99}label{display:grid;gap:5px;flex:1 1 210px}.detail{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:16px 0}.detail span{display:block;color:#425471;font-size:.86rem}.empty{padding:20px}.message{color:#8f2c20}.visually-hidden{position:absolute;clip-path:inset(50%)}[hidden]{display:none!important}@media(max-width:650px){header{flex-wrap:wrap}.table{background:transparent;border:0}table,tbody,tr,td{display:block}thead{position:absolute;clip-path:inset(50%)}tr{background:#fff;border:1px solid #d6dfea;border-radius:10px;margin-bottom:10px;padding:8px}td{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px;text-align:right;overflow-wrap:anywhere}td::before{content:attr(data-label);color:#425471;text-align:left}td:last-child{border:0}}
 header{padding:15px 24px;position:sticky;top:0;z-index:1}header strong{font-size:1.15rem}header a{text-decoration:none;border:1px solid #5f7189;border-radius:7px;padding:7px 10px}header a:hover{background:#304666}.shell{display:grid;grid-template-columns:190px minmax(0,1fr);min-height:calc(100vh - 58px)}.sidebar{background:#fff;border-right:1px solid #d6dfea;padding:22px 14px}.sidebar nav{position:sticky;top:80px;display:grid;gap:7px}.sidebar button{background:transparent;color:#273a55;text-align:left;font-weight:600}.sidebar button[aria-current="page"]{background:#e4efff;color:#18498d}.sidebar button:hover{background:#eef4fc}.shell main{width:100%;max-width:none;min-width:0;padding:26px clamp(16px,3vw,40px)}.workspace-info{margin:0 0 18px;color:#425471;font-size:.875rem}.workspace-view h1{margin-bottom:18px}.task-list{display:grid;gap:10px;max-width:720px}.task-list button{display:grid;text-align:left;gap:5px;border:1px solid #d6dfea;padding:15px;background:#fff;color:#192843}.task-list button:hover{border-color:#1859bd;background:#f8fbff}.task-list span{font-size:.9rem;color:#425471}.metrics button{padding:14px}.filters label{flex:1 1 175px}.filters input,.filters select{min-height:42px}.drawer{position:fixed;inset:0 0 0 auto;margin:0;border-radius:0;width:min(560px,100%);height:100dvh;max-height:100dvh;max-width:none;overflow:auto;padding:22px;box-shadow:-12px 0 36px #11253f26}.drawer.records{width:min(1040px,100%)}.drawer .top{align-items:start}.drawer .top h2{margin:0}.drawer .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}.drawer .table{margin-top:13px}.field-note{color:#425471;font-size:.9rem;margin-top:0}
 @media(max-width:700px){header{padding:13px 16px}.shell{display:block}.sidebar{padding:9px 12px;border-right:0;border-bottom:1px solid #d6dfea}.sidebar nav{position:static;display:flex;overflow:auto;gap:5px}.sidebar button{white-space:nowrap}.shell main{padding:18px 14px}.drawer{padding:17px}.metrics button{flex-basis:42%;min-width:0}.drawer .fields{grid-template-columns:1fr}}
+.po-summary{grid-column:1 / -1;padding:15px;border:1px solid #c9daf2;border-radius:10px;background:#f3f7fd;overflow-wrap:anywhere}.po-summary h3{margin:0 0 10px;font-size:1rem}.po-summary dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin:0}.po-summary dt{font-size:.85rem;color:#425471}.po-summary dd{margin:3px 0 0;font-weight:600}
 </style>
 <header><strong id="brand">Khan Engineering</strong><a href="./user.html">Riddhi User</a></header>
 <div class="shell">
@@ -217,6 +218,29 @@ get('create').onclick=()=>{
  const form=get('form').elements;
  const company=form.namedItem('company'),project=form.namedItem('projectId'),
        po=form.namedItem('poId'),engineer=form.namedItem('engineerId');
+ const summary=make('section');summary.className='po-summary';summary.hidden=true;
+ summary.setAttribute('aria-label','Selected PO details');summary.setAttribute('aria-live','polite');
+ engineer.closest('label').after(summary);
+ function refreshSummary(){
+  const order=state.orders.find(row=>row.id===po.value);
+  const selectedProject=projects.find(row=>row.id===order?.projectId);
+  summary.hidden=!selectedProject;
+  summary.replaceChildren();
+  if(!selectedProject)return;
+  const pending=state.invoices.filter(row=>row.status!=='Paid'&&(row.poId
+   ? row.poId===order.id
+   : row.company===selectedProject.company&&row.project===selectedProject.name&&row.po===order.number)).length;
+  const assignedEngineer=state.engineers.find(row=>row.id===engineer.value);
+  const details=make('dl');
+  for(const [label,value] of Object.entries({
+   'Client Company':selectedProject.company,'Vendor / Intermediary':order.vendor||'—',
+   'PO Number':order.number,'Project':selectedProject.name,
+   'Engineer email':assignedEngineer?.email||'—','Pending invoices':pending,
+  })){
+   const item=make('div');item.append(make('dt',label),make('dd',value));details.append(item);
+  }
+  summary.append(make('h3','Selected PO'),details);
+ }
  company.onchange=()=>{
   const options=company.value?projects.filter(row=>row.company.toLowerCase()===company.value.toLowerCase()):[];
   setChoices(project,'Select project',options.map(row=>[row.id,row.name]));
@@ -230,9 +254,9 @@ get('create').onclick=()=>{
   const order=state.orders.find(row=>row.id===po.value);
   const options=order?state.engineers.filter(row=>row.company.toLowerCase()===company.value.toLowerCase()):[];
   setChoices(engineer,'Select engineer email',options.map(row=>[row.id,row.email]),order?.engineerId);
-  get('save').disabled=!engineer.value;
+  engineer.onchange();
  };
- engineer.onchange=()=>{get('save').disabled=!engineer.value;};
+ engineer.onchange=()=>{get('save').disabled=!engineer.value;refreshSummary();};
  company.onchange();
 };
 function renderAssignments(){
