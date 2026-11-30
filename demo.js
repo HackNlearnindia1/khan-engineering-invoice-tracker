@@ -8,15 +8,19 @@ const demoSteps = {
  pay:['khan','Payment Pending','Paid']
 };
 function seedMasters(data){
- data.projects??=[{id:'project-demo',company:'Sample Engineering',name:'Workshop Expansion'}];
+ data.projects??=[{id:'project-demo',company:'Sample Engineering',name:'Workshop Expansion',brandId:'brand-demo'}];
+ data.brands??=[{id:'brand-demo',company:'Sample Engineering',name:'Sample Power'}];
  data.engineers??=[{id:'engineer-demo',company:'Sample Engineering',email:'engineer@example.com'}];
  data.orders??=[{id:'po-demo',projectId:'project-demo',engineerId:'engineer-demo',number:'PO-DEMO-101'}];
  data.companies??=[];
- for(const {company} of [...data.projects,...data.engineers,...data.invoices]){
+ for(const {company} of [...data.brands,...data.projects,...data.engineers,...data.invoices]){
   if(company&&!data.companies.some(name=>sameText(name,company)))data.companies.push(company);
  }
  for(const invoice of data.invoices){
-  if(invoice.id==='demo-1'&&!invoice.engineerEmail)invoice.engineerEmail='engineer@example.com';
+  if(invoice.id==='demo-1'){
+   invoice.engineerEmail??='engineer@example.com';
+   invoice.brand??=data.brands.find(brand=>brand.id===data.projects.find(project=>project.id==='project-demo')?.brandId)?.name;
+  }
  }
  return data;
 }
@@ -54,10 +58,18 @@ function addMaster(data,body){
   return;
  }
  const id=crypto.randomUUID();
- if(body.action==='add_project'){
-  const company=required(body,'company'),name=required(body,'project name');
-  if(data.projects.some(row=>sameText(row.company,company)&&sameText(row.name,name)))throw Error('This project already exists for the company.');
-  data.projects.push({id,company,name});
+ if(body.action==='add_brand'){
+  const company=data.companies.find(name=>sameText(name,required(body,'company')));
+  const name=required(body,'brand name');
+  if(!company)throw Error('Choose an existing company.');
+  if(data.brands.some(row=>sameText(row.company,company)&&sameText(row.name,name)))throw Error('This brand already exists for the company.');
+  data.brands.push({id,company,name});
+ }else if(body.action==='add_project'){
+  const brand=data.brands.find(row=>row.id===body.brandId);
+  const name=required(body,'project name');
+  if(!brand||!sameText(brand.company,required(body,'company')))throw Error('Choose a brand under the selected company.');
+  if(data.projects.some(row=>row.brandId===brand.id&&sameText(row.name,name)))throw Error('This project already exists for the brand.');
+  data.projects.push({id,company:brand.company,brandId:brand.id,name});
  }else if(body.action==='add_engineer'){
   const company=required(body,'company'),email=required(body,'engineer email').toLowerCase();
   if(!/^\S+@[^\s@]+\.[^\s@]+$/.test(email)||email.split('@').length!==2)throw Error('Enter a valid engineer email.');
@@ -76,7 +88,7 @@ function addMaster(data,body){
 }
 function applyDemo(data,body){
  const action=body.action;
- if(['add_company','add_project','add_engineer','add_po'].includes(action))return addMaster(data,body);
+ if(['add_company','add_brand','add_project','add_engineer','add_po'].includes(action))return addMaster(data,body);
  let invoice;
  if(action==='create'){
   if(demoRole!=='khan')throw Error('Upload invoices from Khan Admin.');
@@ -85,12 +97,13 @@ function applyDemo(data,body){
   const engineer=data.engineers.find(row=>row.id===(body.engineerId??order?.engineerId));
   if(!project)throw Error('Choose an existing PO.');
   if(body.projectId&&body.projectId!==project.id||body.company&&!sameText(body.company,project.company))throw Error('Choose a PO for the selected project and company.');
+  if(body.brandId&&body.brandId!==(project.brandId||'unassigned'))throw Error('Choose a PO for the selected brand.');
   if(!engineer||!sameText(engineer.company,project.company))throw Error('Choose an engineer from the selected company.');
   const company=project.company,po=order.number,number=required(body,'invoice');
-  if(data.invoices.some(row=>[row.company,row.po,row.invoice].every((value,index)=>value.toLowerCase()===[company,po,number][index].toLowerCase())))throw Error('This invoice already exists for this PO.');
+  if(data.invoices.some(row=>sameText(row.invoice,number)&&(row.poId ? row.poId===order.id : sameText(row.company,company)&&sameText(row.project,project.name)&&sameText(row.po,po))))throw Error('This invoice already exists for this PO.');
   const attachment=required(body,'attachment');
   if(!attachment.startsWith('JVBERi0')||attachment.length>2800000)throw Error('Choose a sample PDF up to 2 MB.');
-  invoice={id:crypto.randomUUID(),company,vendor:order.vendor||'',po,invoice:number,project:project.name,poId:order.id,engineerId:engineer.id,engineerEmail:engineer.email,date:required(body,'invoice date'),amount:cents(body,'amount')/100,remarks:body.remarks,pdf:'data:application/pdf;base64,'+attachment,status:'Pending Submission',version:1};
+  invoice={id:crypto.randomUUID(),company,brand:data.brands.find(row=>row.id===project.brandId)?.name||'',vendor:order.vendor||'',po,invoice:number,project:project.name,poId:order.id,engineerId:engineer.id,engineerEmail:engineer.email,date:required(body,'invoice date'),amount:cents(body,'amount')/100,remarks:body.remarks,pdf:'data:application/pdf;base64,'+attachment,status:'Pending Submission',version:1};
   data.invoices.push(invoice);
  }else{
   invoice=data.invoices.find(row=>row.id===body.id);
