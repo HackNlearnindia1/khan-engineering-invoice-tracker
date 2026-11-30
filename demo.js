@@ -11,6 +11,10 @@ function seedMasters(data){
  data.projects??=[{id:'project-demo',company:'Sample Engineering',name:'Workshop Expansion'}];
  data.engineers??=[{id:'engineer-demo',company:'Sample Engineering',email:'engineer@example.com'}];
  data.orders??=[{id:'po-demo',projectId:'project-demo',engineerId:'engineer-demo',number:'PO-DEMO-101'}];
+ data.companies??=[];
+ for(const {company} of [...data.projects,...data.engineers,...data.invoices]){
+  if(company&&!data.companies.some(name=>sameText(name,company)))data.companies.push(company);
+ }
  for(const invoice of data.invoices){
   if(invoice.id==='demo-1'&&!invoice.engineerEmail)invoice.engineerEmail='engineer@example.com';
  }
@@ -43,6 +47,12 @@ function sameText(first,second){
 }
 function addMaster(data,body){
  if(demoRole!=='khan')throw Error('Only Khan Admin can add master records.');
+ if(body.action==='add_company'){
+  const company=required(body,'company');
+  if(data.companies.some(name=>sameText(name,company)))throw Error('This company already exists.');
+  data.companies.push(company);
+  return;
+ }
  const id=crypto.randomUUID();
  if(body.action==='add_project'){
   const company=required(body,'company'),name=required(body,'project name');
@@ -64,7 +74,7 @@ function addMaster(data,body){
 }
 function applyDemo(data,body){
  const action=body.action;
- if(['add_project','add_engineer','add_po'].includes(action))return addMaster(data,body);
+ if(['add_company','add_project','add_engineer','add_po'].includes(action))return addMaster(data,body);
  let invoice;
  if(action==='create'){
   if(demoRole!=='khan')throw Error('Upload invoices from Khan Admin.');

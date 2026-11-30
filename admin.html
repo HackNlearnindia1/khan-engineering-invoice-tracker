@@ -9,19 +9,19 @@
 <header><strong id="brand">Riddhi ERP</strong><nav><a href="./admin.html">Khan Admin</a> · <a href="./user.html">Riddhi User</a></nav></header>
 <main>
 <p>Demo workspace. Use sample invoices. Updates are shared between the two pages in this browser.</p>
-<div class="top"><h1 id="title">Invoice Tracking</h1><div class="top" id="adminActions" hidden><button id="project" class="secondary">+ Add Project</button><button id="engineer" class="secondary">+ Add Engineer</button><button id="po" class="secondary">+ Add PO</button><button id="assignments" class="secondary">Assignment Records</button><button id="create">+ Add Invoice</button></div></div>
+<div class="top"><h1 id="title">Invoice Tracking</h1><div class="top" id="adminActions" hidden><button id="company" class="secondary">+ Add Company</button><button id="project" class="secondary">+ Add Project</button><button id="engineer" class="secondary">+ Add Engineer</button><button id="po" class="secondary">+ Add PO</button><button id="history" class="secondary">Invoice History</button><button id="assignments" class="secondary">Assignment Records</button><button id="create">+ Add Invoice</button></div></div>
 <div id="metrics" class="metrics"></div>
-<div class="filters"><label><span class="visually-hidden">Search invoices</span><input id="search" placeholder="Search invoice, PO/CRO or project"></label><label><span class="visually-hidden">Status</span><select id="filter"></select></label></div>
+<div class="filters"><label><span class="visually-hidden">Search invoices</span><input id="search" placeholder="Search invoice, PO/CRO or project"></label><label><span class="visually-hidden">Status</span><select id="filter"></select></label><label>Company<select id="companyFilter" aria-label="Filter by company"></select></label></div>
 <p id="message" class="message" role="status"></p>
 <div class="table"><table><thead><tr><th>Project</th><th>PO/CRO</th><th>Invoice</th><th>Company</th><th>Invoice Date</th><th>Amount</th><th>SS Number</th><th>Current Status</th><th>Pending With</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table><p id="empty" class="empty" hidden>No invoices match this view.</p></div>
 </main>
 <dialog id="dialog"><div class="top"><h2 id="dialogTitle">Invoice Details</h2><button id="close" class="secondary" type="button">Close</button></div><div id="details"></div><form id="form"><div id="fields" class="fields"></div><p id="error" class="message" role="alert"></p><button id="save">Save</button></form></dialog>
 <dialog id="assignmentDialog" aria-labelledby="assignmentTitle" style="max-width:980px">
-<div class="top"><h2 id="assignmentTitle">Assignment Records</h2><button id="closeAssignments" type="button" class="secondary">Close</button></div>
+<div class="top"><h2 id="assignmentTitle">Assignment Records</h2><button id="closeAssignments" type="button" class="secondary">Back to Dashboard</button></div>
 <label>Search assignments<input id="assignmentSearch" placeholder="Company, project, PO, invoice or engineer email"></label>
-<div class="table"><table><thead><tr><th>Company</th><th>Project</th><th>PO/CRO</th><th>Invoice</th><th>Engineer email</th><th>Record</th><th>Assigned on</th></tr></thead><tbody id="assignmentRows"></tbody></table><p id="assignmentEmpty" class="empty" hidden>No assignments match.</p></div>
+<div class="table"><table><thead><tr id="recordHeaders"></tr></thead><tbody id="assignmentRows"></tbody></table><p id="assignmentEmpty" class="empty" hidden>No records match.</p></div>
 </dialog>
-<script src="./demo.js?v=4"></script>
+<script src="./demo.js?v=5"></script>
 <script>
 const get = id => document.getElementById(id);
 const make = (tag,text) => { const node=document.createElement(tag); if(text!=null) node.textContent=text; return node; };
@@ -47,25 +47,30 @@ const labels=['Project','PO/CRO','Invoice','Company','Invoice Date','Amount','SS
 const money=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'});
 const rupees=value=>typeof value==='number'?money.format(value):value;
 const date=value=>typeof value==='string' && /^\d{4}-\d{2}-\d{2}/.test(value)?value.slice(0,10).split('-').reverse().join('-'):value;
-let state={invoices:[],history:[]}, active, busy=false;
+let state={invoices:[],history:[],companies:[]}, active, busy=false, recordsMode;
 for(const status of ['All statuses',...statuses]) {const option=make('option',statusLabel(status));option.value=status;get('filter').append(option);}
 function render(){
  const khan=state.role==='khan';
  get('brand').textContent=khan?'Khan Engineering':'Riddhi ERP';
  get('title').textContent=khan?'Invoice Pipeline':'Invoice Inbox';
  get('adminActions').hidden=!khan;
+ const companyFilter=get('companyFilter');
+ const savedCompany=companyFilter.value;
+ companyFilter.replaceChildren(new Option('All companies',''),...state.companies.map(company=>new Option(company,company)));
+ if(state.companies.includes(savedCompany))companyFilter.value=savedCompany;
+ const invoices=state.invoices.filter(row=>!companyFilter.value||row.company.toLowerCase()===companyFilter.value.toLowerCase());
  if(get('assignmentDialog').open)renderAssignments();
  get('metrics').replaceChildren();
  for(const status of khan?['ACS Pending','Pending VIM Approval','Payment Pending','Partially Paid']:['Pending Submission','ACS Pending','Create VIM']){
   const card=make('button',statusLabel(status));
-  card.append(make('strong',state.invoices.filter(item=>item.status===status).length));
+  card.append(make('strong',invoices.filter(item=>item.status===status).length));
   card.onclick=()=>{get('filter').value=status;render();};
   get('metrics').append(card);
  }
  get('rows').replaceChildren();
  const query=get('search').value.trim().toLowerCase();
  const status=get('filter').value;
- const visible=state.invoices.filter(item=>(status==='All statuses'||item.status===status)&&[item.project,item.po,item.invoice,item.company,item.engineerEmail,item.acs,item.vim].some(value=>String(value??'').toLowerCase().includes(query)));
+ const visible=invoices.filter(item=>(status==='All statuses'||item.status===status)&&[item.project,item.po,item.invoice,item.company,item.engineerEmail,item.acs,item.vim].some(value=>String(value??'').toLowerCase().includes(query)));
  get('empty').hidden=visible.length>0;
  for(const item of visible){
   const row=make('tr');
@@ -133,10 +138,12 @@ function openInvoice(item){
   details.append(list);
  }
 }
-get('search').oninput=render;get('filter').onchange=render;
+get('search').oninput=render;get('filter').onchange=render;get('companyFilter').onchange=render;
 get('close').onclick=()=>get('dialog').close();
-get('project').onclick=()=>show('Add Project','add_project',[['company'],['project name']]);
-get('engineer').onclick=()=>show('Add Engineer','add_engineer',[['company'],['engineer email','email']]);
+const companyField=()=>['company','select',true,state.companies.map(company=>[company,company])];
+get('company').onclick=()=>show('Add Customer Company','add_company',[['company']]);
+get('project').onclick=()=>show('Add Project','add_project',[companyField(),['project name']]);
+get('engineer').onclick=()=>show('Add Engineer','add_engineer',[companyField(),['engineer email','email']]);
 get('po').onclick=()=>{
  if(!state.projects.length||!state.engineers.length){get('message').textContent='Add a project and an engineer first.';return;}
  const projects=state.projects.map(row=>[row.id,row.company+' · '+row.name]);
@@ -190,7 +197,11 @@ get('create').onclick=()=>{
  company.onchange();
 };
 function renderAssignments(){
- const headers=['Company','Project','PO/CRO','Invoice','Engineer email','Record','Assigned on'];
+ const historyView=recordsMode==='history';
+ const headers=historyView
+  ? ['Company','Project','PO/CRO','Invoice','Engineer email','Action','Status','Updated by','Date and time']
+  : ['Company','Project','PO/CRO','Invoice','Engineer email','Record','Assigned on'];
+ get('recordHeaders').replaceChildren(...headers.map(text=>make('th',text)));
  const created=new Map(state.history.filter(event=>event[2]==='create').map(event=>[event[0],event[3]]));
  const invoices=state.invoices.map(row=>[
   row.company,row.project,row.po,row.invoice,row.engineerEmail,'Invoice assignment',date(created.get(row.id))
@@ -201,7 +212,15 @@ function renderAssignments(){
   return [project?.company,project?.name,order.number,null,engineer?.email,'PO default',null];
  });
  const query=get('assignmentSearch').value.trim().toLowerCase();
- const records=[...invoices,...orders].filter(record=>record.some(value=>String(value??'').toLowerCase().includes(query)));
+ const invoiceById=new Map(state.invoices.map(row=>[row.id,row]));
+ const history=[...state.history].reverse().flatMap(([id,role,action,time,status])=>{
+  const invoice=invoiceById.get(id);
+  return invoice?[[invoice.company,invoice.project,invoice.po,invoice.invoice,invoice.engineerEmail,
+   eventNames[action]||action,statusLabel(status),role==='khan'?'Khan Admin':'Riddhi User',new Date(time).toLocaleString()]]:[];
+ });
+ const company=get('companyFilter').value.toLowerCase();
+ const records=(historyView?history:[...invoices,...orders]).filter(record=>
+  (!company||String(record[0]??'').toLowerCase()===company)&&record.some(value=>String(value??'').toLowerCase().includes(query)));
  const rows=get('assignmentRows');rows.replaceChildren();
  for(const record of records){
   const row=make('tr');
@@ -212,9 +231,14 @@ function renderAssignments(){
  }
  get('assignmentEmpty').hidden=records.length>0;
 }
-get('assignments').onclick=()=>{renderAssignments();get('assignmentDialog').showModal();};
+function openRecords(mode,title){
+ recordsMode=mode;get('assignmentTitle').textContent=title;get('assignmentSearch').value='';
+ renderAssignments();get('assignmentDialog').showModal();
+}
+get('assignments').onclick=()=>openRecords('assignments','Assignment Records');
+get('history').onclick=()=>openRecords('history','Invoice History');
 get('assignmentSearch').oninput=renderAssignments;
-get('closeAssignments').onclick=()=>get('assignmentDialog').close();
+get('closeAssignments').onclick=()=>{get('assignmentDialog').close();get('title').scrollIntoView({block:'start'});};
 get('form').onsubmit=async event=>{
  event.preventDefault();if(busy)return;busy=true;get('save').disabled=true;get('error').textContent='';
  try{
