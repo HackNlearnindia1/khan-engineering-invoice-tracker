@@ -2,15 +2,20 @@ const demoRole = location.pathname.endsWith('/admin.html') ? 'khan' : 'entry';
 const storageKey = 'khan-pages-demo-v1';
 const demoSteps = {
  acs_done:['entry','Pending Submission','ACS Pending'],
- acs_update:['entry','ACS Pending','Pending ACS Approval'],
- acs_approve:['khan','Pending ACS Approval','Create VIM'],
+ acs_update:['both','ACS Pending','Create VIM'],
  vim_submit:['entry','Create VIM','Pending VIM Approval'],
  vim_approve:['khan','Pending VIM Approval','Payment Pending'],
  pay:['khan','Payment Pending','Paid']
 };
 function demoRead(){
  const saved=localStorage.getItem(storageKey);
- if(saved)return JSON.parse(saved);
+ if(saved){
+  const data=JSON.parse(saved);
+  for(const invoice of data.invoices){
+   if(invoice.status==='Pending ACS Approval')invoice.status='Create VIM';
+  }
+  return data;
+ }
  const invoice={id:'demo-1',company:'Sample Engineering',project:'Workshop Expansion',po:'PO-DEMO-101',invoice:'INV-DEMO-001',date:'2026-11-30',amount:85000,status:'Pending Submission',version:1,pdf:'./sample-invoice.pdf'};
  return {invoices:[invoice],history:[[invoice.id,'khan','create','2026-11-30T09:00:00Z',invoice.status]]};
 }
@@ -38,17 +43,19 @@ function applyDemo(data,body){
  }else{
   invoice=data.invoices.find(row=>row.id===body.id);
   if(!invoice||invoice.version!==body.version)throw Error('Invoice changed. Reopen the record.');
-  const step=demoSteps[action];
+  const step=action==='vim_update' && ['Pending VIM Approval','Payment Pending','Partially Paid'].includes(invoice.status)
+   ? ['both',invoice.status,invoice.status] : demoSteps[action];
   const partial=action==='pay'&&invoice.status==='Partially Paid';
-  if(!step||step[0]!==demoRole||(!partial&&step[1]!==invoice.status))throw Error('This action is unavailable for the current stage.');
+  if(!step||(step[0]!=='both'&&step[0]!==demoRole)||(!partial&&step[1]!==invoice.status))throw Error('This action is unavailable for the current stage.');
   invoice.status=step[2];
   invoice.version++;
   if(action==='acs_done')invoice.aribaDate=required(body,'Ariba submission date');
   if(action==='acs_update'){
-   invoice.acs=required(body,'ACS number');
-   invoice.acsDate=required(body,'ACS date');
+   invoice.acs=required(body,'SS number');
+   invoice.acsDate=required(body,'SS date');
   }
-  if(action==='vim_submit'){
+  if(action==='vim_submit')invoice.vimSubmittedDate=required(body,'VIM submission date');
+  if(action==='vim_update'||(action==='vim_submit'&&(body['VIM number']||body['VIM date']))){
    invoice.vim=required(body,'VIM number');
    invoice.vimDate=required(body,'VIM date');
   }
