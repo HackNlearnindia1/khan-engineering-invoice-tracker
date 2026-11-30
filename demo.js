@@ -1,5 +1,5 @@
 const demoRole = location.pathname.endsWith('/admin.html') ? 'khan' : 'entry';
-const storageKey = 'khan-pages-demo-v1';
+const storageKey = 'khan-pages-workspace-v2';
 const demoSteps = {
  acs_done:['entry','Pending Submission','ACS Pending'],
  acs_update:['both','ACS Pending','Create VIM'],
@@ -7,34 +7,9 @@ const demoSteps = {
  vim_approve:['khan','Pending VIM Approval','Payment Pending'],
  pay:['khan','Payment Pending','Paid']
 };
-function seedMasters(data){
- data.projects??=[{id:'project-demo',company:'Sample Engineering',name:'Workshop Expansion',brandId:'brand-demo'}];
- data.brands??=[{id:'brand-demo',company:'Sample Engineering',name:'Sample Power'}];
- data.engineers??=[{id:'engineer-demo',company:'Sample Engineering',email:'engineer@example.com'}];
- data.orders??=[{id:'po-demo',projectId:'project-demo',engineerId:'engineer-demo',number:'PO-DEMO-101'}];
- data.companies??=[];
- for(const {company} of [...data.brands,...data.projects,...data.engineers,...data.invoices]){
-  if(company&&!data.companies.some(name=>sameText(name,company)))data.companies.push(company);
- }
- for(const invoice of data.invoices){
-  if(invoice.id==='demo-1'){
-   invoice.engineerEmail??='engineer@example.com';
-   invoice.brand??=data.brands.find(brand=>brand.id===data.projects.find(project=>project.id==='project-demo')?.brandId)?.name;
-  }
- }
- return data;
-}
 function demoRead(){
  const saved=localStorage.getItem(storageKey);
- if(saved){
-  const data=JSON.parse(saved);
-  for(const invoice of data.invoices){
-   if(invoice.status==='Pending ACS Approval')invoice.status='Create VIM';
-  }
-  return seedMasters(data);
- }
- const invoice={id:'demo-1',company:'Sample Engineering',project:'Workshop Expansion',po:'PO-DEMO-101',invoice:'INV-DEMO-001',date:'2026-11-30',amount:85000,status:'Pending Submission',version:1,pdf:'./sample-invoice.pdf'};
- return seedMasters({invoices:[invoice],history:[[invoice.id,'khan','create','2026-11-30T09:00:00Z',invoice.status]]});
+ return saved?JSON.parse(saved):{companies:[],brands:[],projects:[],engineers:[],orders:[],invoices:[],history:[]};
 }
 function required(body,key){
  const value=String(body[key]??'').trim();

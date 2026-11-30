@@ -9,7 +9,7 @@ header{padding:15px 24px;position:sticky;top:0;z-index:1}header strong{font-size
 @media(max-width:700px){header{padding:13px 16px}.shell{display:block}.sidebar{padding:9px 12px;border-right:0;border-bottom:1px solid #d6dfea}.sidebar nav{position:static;display:flex;overflow:auto;gap:5px}.sidebar button{white-space:nowrap}.shell main{padding:18px 14px}.drawer{padding:17px}.metrics button{flex-basis:42%;min-width:0}.drawer .fields{grid-template-columns:1fr}}
 .po-summary{grid-column:1 / -1;padding:15px;border:1px solid #c9daf2;border-radius:10px;background:#f3f7fd;overflow-wrap:anywhere}.po-summary h3{margin:0 0 10px;font-size:1rem}.po-summary dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin:0}.po-summary dt{font-size:.85rem;color:#425471}.po-summary dd{margin:3px 0 0;font-weight:600}
 </style>
-<header><strong id="brand">Khan Engineering</strong><a href="./user.html">Riddhi User</a></header>
+<header><strong id="brand">Khan Engineering</strong></header>
 <div class="shell">
 <aside class="sidebar"><nav aria-label="Admin workspace" id="adminActions" hidden>
 <button type="button" data-view="dashboard" aria-current="page">Dashboard</button>
@@ -18,7 +18,7 @@ header{padding:15px 24px;position:sticky;top:0;z-index:1}header strong{font-size
 <button type="button" data-view="records">Records</button>
 </nav></aside>
 <main>
-<p class="workspace-info">Demo workspace · Use sample invoices only</p>
+<p class="workspace-info">Browser workspace · Records are stored on this device</p>
 <p id="message" class="message" role="status"></p>
 <section class="workspace-view" id="dashboardView">
 <h1 id="title">Invoice Pipeline</h1>
@@ -50,7 +50,7 @@ header{padding:15px 24px;position:sticky;top:0;z-index:1}header strong{font-size
 <label>Search assignments<input id="assignmentSearch" placeholder="Client, vendor, project, PO, invoice or engineer email"></label>
 <div class="table"><table><thead><tr id="recordHeaders"></tr></thead><tbody id="assignmentRows"></tbody></table><p id="assignmentEmpty" class="empty" hidden>No records match.</p></div>
 </dialog>
-<script src="./demo.js?v=9"></script>
+<script src="./demo.js?v=10"></script>
 <script>
 const get = id => document.getElementById(id);
 const make = (tag,text) => { const node=document.createElement(tag); if(text!=null) node.textContent=text; return node; };
@@ -80,7 +80,7 @@ let state={invoices:[],history:[],companies:[]}, active, busy=false, recordsMode
 for(const status of ['All statuses',...statuses]) {const option=make('option',statusLabel(status));option.value=status;get('filter').append(option);}
 function render(){
  const khan=state.role==='khan';
- get('brand').textContent=khan?'Khan Engineering':'Riddhi ERP';
+ get('brand').textContent=khan?'Khan Engineering':'Processing team';
  get('title').textContent=khan?'Invoice Pipeline':'Invoice Inbox';
  get('adminActions').hidden=!khan;
  const companyFilter=get('companyFilter');
@@ -106,7 +106,7 @@ function render(){
  for(const item of visible){
   const row=make('tr');
   const rule=rules[item.status];
-  const pending=rule?(rule[0]==='both'?'Khan Admin / Riddhi User':rule[0]==='khan'?'Khan Engineering':'Riddhi ERP'):item.status==='Paid'?'Complete':'Review';
+  const pending=rule?(rule[0]==='both'?'Admin / Processing team':rule[0]==='khan'?'Khan Engineering':'Processing team'):item.status==='Paid'?'Complete':'Review';
   const badge=make('span',statusLabel(item.status));badge.className='badge'+(item.status==='Paid'?' paid':'');
   const action=make('button',canAct(rule)?rule[2]:'View Details');action.onclick=()=>openInvoice(item);
   [item.project,item.po,item.invoice,item.company,item.brand,date(item.date),rupees(item.amount),item.acs,badge,pending,action].forEach((value,index)=>{
@@ -149,7 +149,7 @@ function openInvoice(item){
  'Paid amount':rupees(item.paidAmount),'Outstanding':typeof item.amount==='number'?rupees(item.amount-(item.paidAmount||0)):null,'Payment date':date(item.paymentDate),'Payment reference':item.paymentRef,'Approver email':item.approver,'Remarks':item.remarks};
  for(const [key,value] of Object.entries(values)){const node=make('div');node.append(make('span',key),value??'—');detail.append(node);}
  const details=get('details');details.append(detail);
- if(item.pdf){const pdf=make('a','Download Invoice PDF');pdf.href=item.pdf;pdf.download='sample-invoice.pdf';pdf.className='button';details.append(pdf);}
+ if(item.pdf){const pdf=make('a','Download Invoice PDF');pdf.href=item.pdf;pdf.download='invoice.pdf';pdf.className='button';details.append(pdf);}
  if(['Pending VIM Approval','Payment Pending','Partially Paid'].includes(item.status)){
   const edit=make('button',item.vim?'Edit VIM Number':'Update VIM Number');
   edit.type='button';edit.className='secondary';
@@ -165,7 +165,7 @@ function openInvoice(item){
  }
  const history=state.history.filter(entry=>entry[0]===item.id);
  if(history.length){details.append(make('h3','Update history'));const list=make('ol');
-  for(const [,role,action,time,status] of history)list.append(make('li',[eventNames[action]||action,role==='khan'?'Khan Engineering':'Riddhi ERP',new Date(time).toLocaleString(),statusLabel(status)].filter(Boolean).join(' · ')));
+  for(const [,role,action,time,status] of history)list.append(make('li',[eventNames[action]||action,role==='khan'?'Khan Engineering':'Processing team',new Date(time).toLocaleString(),statusLabel(status)].filter(Boolean).join(' · ')));
   details.append(list);
  }
 }
@@ -297,7 +297,7 @@ function renderAssignments(){
  const history=[...state.history].reverse().flatMap(([id,role,action,time,status])=>{
   const invoice=invoiceById.get(id);
   return invoice?[[invoice.company,invoice.brand||null,invoice.project,invoice.po,invoice.invoice,invoice.engineerEmail,
-   eventNames[action]||action,statusLabel(status),role==='khan'?'Khan Admin':'Riddhi User',new Date(time).toLocaleString()]]:[];
+   eventNames[action]||action,statusLabel(status),role==='khan'?'Khan Admin':'Processing team',new Date(time).toLocaleString()]]:[];
  });
  const company=get('companyFilter').value.toLowerCase();
  const records=(historyView?history:[...invoices,...orders]).filter(record=>
