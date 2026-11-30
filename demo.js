@@ -81,9 +81,7 @@ function addMaster(data,body){
   if(!project||!engineer||!sameText(project.company,engineer.company))throw Error('Choose a project and an engineer from the same company.');
   const number=required(body,'PO number');
   if(data.orders.some(row=>row.projectId===project.id&&sameText(row.number,number)))throw Error('This PO already exists for the project.');
-  const vendor=String(body['vendor / intermediary']??'').trim();
-  if(vendor.length>160)throw Error('Vendor name must be 160 characters or fewer.');
-  data.orders.push({id,projectId:project.id,engineerId:engineer.id,number,vendor});
+  data.orders.push({id,projectId:project.id,engineerId:engineer.id,number});
  }
 }
 function applyDemo(data,body){
@@ -103,7 +101,7 @@ function applyDemo(data,body){
   if(data.invoices.some(row=>sameText(row.invoice,number)&&(row.poId ? row.poId===order.id : sameText(row.company,company)&&sameText(row.project,project.name)&&sameText(row.po,po))))throw Error('This invoice already exists for this PO.');
   const attachment=required(body,'attachment');
   if(!attachment.startsWith('JVBERi0')||attachment.length>2800000)throw Error('Choose a sample PDF up to 2 MB.');
-  invoice={id:crypto.randomUUID(),company,brand:data.brands.find(row=>row.id===project.brandId)?.name||'',vendor:order.vendor||'',po,invoice:number,project:project.name,poId:order.id,engineerId:engineer.id,engineerEmail:engineer.email,date:required(body,'invoice date'),amount:cents(body,'amount')/100,remarks:body.remarks,pdf:'data:application/pdf;base64,'+attachment,status:'Pending Submission',version:1};
+  invoice={id:crypto.randomUUID(),company,brand:data.brands.find(row=>row.id===project.brandId)?.name||'',po,invoice:number,project:project.name,poId:order.id,engineerId:engineer.id,engineerEmail:engineer.email,date:required(body,'invoice date'),amount:cents(body,'amount')/100,remarks:body.remarks,pdf:'data:application/pdf;base64,'+attachment,status:'Pending Submission',version:1};
   data.invoices.push(invoice);
  }else{
   invoice=data.invoices.find(row=>row.id===body.id);
