@@ -62,13 +62,13 @@ function addMaster(data,body){
   const company=data.companies.find(name=>sameText(name,required(body,'company')));
   const name=required(body,'brand name');
   if(!company)throw Error('Choose an existing company.');
-  if(data.brands.some(row=>sameText(row.company,company)&&sameText(row.name,name)))throw Error('This brand already exists for the company.');
+  if(data.brands.some(row=>sameText(row.company,company)&&sameText(row.name,name)))throw Error('This vendor already exists for the company.');
   data.brands.push({id,company,name});
  }else if(body.action==='add_project'){
   const brand=data.brands.find(row=>row.id===body.brandId);
   const name=required(body,'project name');
-  if(!brand||!sameText(brand.company,required(body,'company')))throw Error('Choose a brand under the selected company.');
-  if(data.projects.some(row=>row.brandId===brand.id&&sameText(row.name,name)))throw Error('This project already exists for the brand.');
+  if(!brand||!sameText(brand.company,required(body,'company')))throw Error('Choose a vendor under the selected company.');
+  if(data.projects.some(row=>row.brandId===brand.id&&sameText(row.name,name)))throw Error('This project already exists for the vendor.');
   data.projects.push({id,company:brand.company,brandId:brand.id,name});
  }else if(body.action==='add_engineer'){
   const company=required(body,'company'),email=required(body,'engineer email').toLowerCase();
@@ -97,7 +97,7 @@ function applyDemo(data,body){
   const engineer=data.engineers.find(row=>row.id===(body.engineerId??order?.engineerId));
   if(!project)throw Error('Choose an existing PO.');
   if(body.projectId&&body.projectId!==project.id||body.company&&!sameText(body.company,project.company))throw Error('Choose a PO for the selected project and company.');
-  if(body.brandId&&body.brandId!==(project.brandId||'unassigned'))throw Error('Choose a PO for the selected brand.');
+  if(body.brandId&&body.brandId!==(project.brandId||'unassigned'))throw Error('Choose a PO for the selected vendor.');
   if(!engineer||!sameText(engineer.company,project.company))throw Error('Choose an engineer from the selected company.');
   const company=project.company,po=order.number,number=required(body,'invoice');
   if(data.invoices.some(row=>sameText(row.invoice,number)&&(row.poId ? row.poId===order.id : sameText(row.company,company)&&sameText(row.project,project.name)&&sameText(row.po,po))))throw Error('This invoice already exists for this PO.');
