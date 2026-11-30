@@ -70,13 +70,15 @@ function applyDemo(data,body){
   if(demoRole!=='khan')throw Error('Upload invoices from Khan Admin.');
   const order=data.orders.find(row=>row.id===body.poId);
   const project=data.projects.find(row=>row.id===order?.projectId);
-  const engineer=data.engineers.find(row=>row.id===order?.engineerId);
-  if(!project||!engineer)throw Error('Choose an existing PO.');
+  const engineer=data.engineers.find(row=>row.id===(body.engineerId??order?.engineerId));
+  if(!project)throw Error('Choose an existing PO.');
+  if(body.projectId&&body.projectId!==project.id||body.company&&!sameText(body.company,project.company))throw Error('Choose a PO for the selected project and company.');
+  if(!engineer||!sameText(engineer.company,project.company))throw Error('Choose an engineer from the selected company.');
   const company=project.company,po=order.number,number=required(body,'invoice');
   if(data.invoices.some(row=>[row.company,row.po,row.invoice].every((value,index)=>value.toLowerCase()===[company,po,number][index].toLowerCase())))throw Error('This invoice already exists for this PO.');
   const attachment=required(body,'attachment');
   if(!attachment.startsWith('JVBERi0')||attachment.length>2800000)throw Error('Choose a sample PDF up to 2 MB.');
-  invoice={id:crypto.randomUUID(),company,po,invoice:number,project:project.name,poId:order.id,engineerEmail:engineer.email,date:required(body,'invoice date'),amount:cents(body,'amount')/100,remarks:body.remarks,pdf:'data:application/pdf;base64,'+attachment,status:'Pending Submission',version:1};
+  invoice={id:crypto.randomUUID(),company,po,invoice:number,project:project.name,poId:order.id,engineerId:engineer.id,engineerEmail:engineer.email,date:required(body,'invoice date'),amount:cents(body,'amount')/100,remarks:body.remarks,pdf:'data:application/pdf;base64,'+attachment,status:'Pending Submission',version:1};
   data.invoices.push(invoice);
  }else{
   invoice=data.invoices.find(row=>row.id===body.id);
