@@ -2,21 +2,48 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Invoice Tracking | Riddhi ERP</title>
+<title>Khan Engineering | Admin Dashboard</title>
 <style>
 :root{font:16px system-ui,sans-serif;color:#192843;background:#eef2f8}*{box-sizing:border-box}body{margin:0}header{background:#11253f;color:white;padding:18px max(4vw,16px);display:flex;justify-content:space-between;gap:12px;align-items:center}header a{color:#fff}main{max-width:1440px;margin:auto;padding:24px max(4vw,16px)}h1{margin:0 0 18px}h2{margin-top:0}.top,.filters,.fields,.metrics{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px}.top{justify-content:space-between}.metrics button{background:white;color:#173961;text-align:left;flex:1;min-width:150px;border:1px solid #ccd8e6}.metrics strong{display:block;font-size:1.4rem}button,input,select,textarea{font:inherit;border-radius:7px;padding:9px 12px}input,select,textarea{border:1px solid #abbad0;width:100%}.filters input{flex:2 1 220px}.filters select{flex:1 1 165px}button,.button{background:#1859bd;color:white;border:0;cursor:pointer;font:inherit;border-radius:7px;padding:9px 12px;display:inline-block;text-decoration:none}button:disabled{opacity:.5;cursor:wait}button.secondary{background:#e8eef8;color:#19395f}.table{overflow-x:auto;background:white;border:1px solid #d6dfea;border-radius:12px}table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:12px;border-bottom:1px solid #e2e8f0}th{background:#e4ecf6;white-space:nowrap}.badge{display:inline-block;background:#fff0ca;color:#654300;padding:4px 8px;border-radius:12px}.badge.paid{background:#dcfce7;color:#14532d}dialog{max-width:680px;width:calc(100% - 24px);border:0;border-radius:14px;padding:22px;color:#192843}dialog::backdrop{background:#0f213a99}label{display:grid;gap:5px;flex:1 1 210px}.detail{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:16px 0}.detail span{display:block;color:#425471;font-size:.86rem}.empty{padding:20px}.message{color:#8f2c20}.visually-hidden{position:absolute;clip-path:inset(50%)}[hidden]{display:none!important}@media(max-width:650px){header{flex-wrap:wrap}.table{background:transparent;border:0}table,tbody,tr,td{display:block}thead{position:absolute;clip-path:inset(50%)}tr{background:#fff;border:1px solid #d6dfea;border-radius:10px;margin-bottom:10px;padding:8px}td{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px;text-align:right;overflow-wrap:anywhere}td::before{content:attr(data-label);color:#425471;text-align:left}td:last-child{border:0}}
+header{padding:15px 24px;position:sticky;top:0;z-index:1}header strong{font-size:1.15rem}header a{text-decoration:none;border:1px solid #5f7189;border-radius:7px;padding:7px 10px}header a:hover{background:#304666}.shell{display:grid;grid-template-columns:190px minmax(0,1fr);min-height:calc(100vh - 58px)}.sidebar{background:#fff;border-right:1px solid #d6dfea;padding:22px 14px}.sidebar nav{position:sticky;top:80px;display:grid;gap:7px}.sidebar button{background:transparent;color:#273a55;text-align:left;font-weight:600}.sidebar button[aria-current="page"]{background:#e4efff;color:#18498d}.sidebar button:hover{background:#eef4fc}.shell main{width:100%;max-width:none;min-width:0;padding:26px clamp(16px,3vw,40px)}.workspace-info{margin:0 0 18px;color:#425471;font-size:.875rem}.workspace-view h1{margin-bottom:18px}.task-list{display:grid;gap:10px;max-width:720px}.task-list button{display:grid;text-align:left;gap:5px;border:1px solid #d6dfea;padding:15px;background:#fff;color:#192843}.task-list button:hover{border-color:#1859bd;background:#f8fbff}.task-list span{font-size:.9rem;color:#425471}.metrics button{padding:14px}.filters label{flex:1 1 175px}.filters input,.filters select{min-height:42px}.drawer{position:fixed;inset:0 0 0 auto;margin:0;border-radius:0;width:min(560px,100%);height:100dvh;max-height:100dvh;max-width:none;overflow:auto;padding:22px;box-shadow:-12px 0 36px #11253f26}.drawer.records{width:min(1040px,100%)}.drawer .top{align-items:start}.drawer .top h2{margin:0}.drawer .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}.drawer .table{margin-top:13px}.field-note{color:#425471;font-size:.9rem;margin-top:0}
+@media(max-width:700px){header{padding:13px 16px}.shell{display:block}.sidebar{padding:9px 12px;border-right:0;border-bottom:1px solid #d6dfea}.sidebar nav{position:static;display:flex;overflow:auto;gap:5px}.sidebar button{white-space:nowrap}.shell main{padding:18px 14px}.drawer{padding:17px}.metrics button{flex-basis:42%;min-width:0}.drawer .fields{grid-template-columns:1fr}}
 </style>
-<header><strong id="brand">Riddhi ERP</strong><nav><a href="./admin.html">Khan Admin</a> · <a href="./user.html">Riddhi User</a></nav></header>
+<header><strong id="brand">Khan Engineering</strong><a href="./user.html">Riddhi User</a></header>
+<div class="shell">
+<aside class="sidebar"><nav aria-label="Admin workspace" id="adminActions" hidden>
+<button type="button" data-view="dashboard" aria-current="page">Dashboard</button>
+<button type="button" data-view="invoices">Invoices</button>
+<button type="button" data-view="setup">Setup</button>
+<button type="button" data-view="records">Records</button>
+</nav></aside>
 <main>
-<p>Demo workspace. Use sample invoices. Updates are shared between the two pages in this browser.</p>
-<div class="top"><h1 id="title">Invoice Tracking</h1><div class="top" id="adminActions" hidden><button id="company" class="secondary">+ Add Company</button><button id="project" class="secondary">+ Add Project</button><button id="engineer" class="secondary">+ Add Engineer</button><button id="po" class="secondary">+ Add PO</button><button id="history" class="secondary">Invoice History</button><button id="assignments" class="secondary">Assignment Records</button><button id="create">+ Add Invoice</button></div></div>
+<p class="workspace-info">Demo workspace · Use sample invoices only</p>
+<p id="message" class="message" role="status"></p>
+<section class="workspace-view" id="dashboardView">
+<h1 id="title">Invoice Pipeline</h1>
 <div id="metrics" class="metrics"></div>
 <div class="filters"><label><span class="visually-hidden">Search invoices</span><input id="search" placeholder="Search invoice, PO/CRO, project or vendor"></label><label><span class="visually-hidden">Status</span><select id="filter"></select></label><label>Company<select id="companyFilter" aria-label="Filter by company"></select></label></div>
-<p id="message" class="message" role="status"></p>
 <div class="table"><table><thead><tr><th>Project</th><th>PO/CRO</th><th>Invoice</th><th>Client Company</th><th>Vendor</th><th>Invoice Date</th><th>Amount</th><th>SS Number</th><th>Current Status</th><th>Pending With</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table><p id="empty" class="empty" hidden>No invoices match this view.</p></div>
-</main>
-<dialog id="dialog"><div class="top"><h2 id="dialogTitle">Invoice Details</h2><button id="close" class="secondary" type="button">Close</button></div><div id="details"></div><form id="form"><div id="fields" class="fields"></div><p id="error" class="message" role="alert"></p><button id="save">Save</button></form></dialog>
-<dialog id="assignmentDialog" aria-labelledby="assignmentTitle" style="max-width:980px">
+</section>
+<section class="workspace-view" id="invoicesView" hidden>
+<h1>Invoices</h1><div class="task-list">
+<button id="create" type="button"><strong>Add Invoice</strong><span>Select a client, project, PO and engineer, then upload the invoice PDF.</span></button>
+</div></section>
+<section class="workspace-view" id="setupView" hidden>
+<h1>Setup</h1><div class="task-list">
+<button id="company" type="button"><strong>Add Client Company</strong><span>Register the company the work is for.</span></button>
+<button id="project" type="button"><strong>Add Project</strong><span>Link a project to a client company.</span></button>
+<button id="engineer" type="button"><strong>Add Engineer</strong><span>Save an engineer’s email under the client company.</span></button>
+<button id="po" type="button"><strong>Add PO &amp; Vendor</strong><span>Choose a project and enter the PO number and intermediary vendor, if applicable.</span></button>
+</div></section>
+<section class="workspace-view" id="recordsView" hidden>
+<h1>Records</h1><div class="task-list">
+<button id="history" type="button"><strong>Invoice History</strong><span>See submission, approvals and payment updates.</span></button>
+<button id="assignments" type="button"><strong>Assignment Records</strong><span>Find the PO, vendor and engineer assigned to each invoice.</span></button>
+</div></section>
+</main></div>
+<dialog id="dialog" class="drawer" aria-labelledby="dialogTitle"><div class="top"><h2 id="dialogTitle">Invoice Details</h2><button id="close" class="secondary" type="button">Close</button></div><div id="details"></div><form id="form"><div id="fields" class="fields"></div><p id="error" class="message" role="alert"></p><button id="save">Save</button></form></dialog>
+<dialog id="assignmentDialog" class="drawer records" aria-labelledby="assignmentTitle">
 <div class="top"><h2 id="assignmentTitle">Assignment Records</h2><button id="closeAssignments" type="button" class="secondary">Back to Dashboard</button></div>
 <label>Search assignments<input id="assignmentSearch" placeholder="Client, vendor, project, PO, invoice or engineer email"></label>
 <div class="table"><table><thead><tr id="recordHeaders"></tr></thead><tbody id="assignmentRows"></tbody></table><p id="assignmentEmpty" class="empty" hidden>No records match.</p></div>
@@ -138,6 +165,16 @@ function openInvoice(item){
   details.append(list);
  }
 }
+const workspaceTabs=[...document.querySelectorAll('#adminActions [data-view]')];
+function openWorkspace(view){
+ for(const tab of workspaceTabs){
+  const activeTab=tab.dataset.view===view;
+  get(tab.dataset.view+'View').hidden=!activeTab;
+  if(activeTab)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');
+ }
+ get('message').textContent='';
+}
+for(const tab of workspaceTabs)tab.onclick=()=>openWorkspace(tab.dataset.view);
 get('search').oninput=render;get('filter').onchange=render;get('companyFilter').onchange=render;
 get('close').onclick=()=>get('dialog').close();
 const companyField=()=>['company','select',true,state.companies.map(company=>[company,company])];
@@ -148,6 +185,8 @@ get('po').onclick=()=>{
  if(!state.projects.length||!state.engineers.length){get('message').textContent='Add a project and an engineer first.';return;}
  const projects=state.projects.map(row=>[row.id,row.company+' · '+row.name]);
  show('Add Purchase Order','add_po',[['projectId','select',true,projects],['PO number'],['vendor / intermediary','text',false],['engineerId','select']]);
+ const note=make('p','Enter the intermediary company in Vendor / Intermediary. Leave it empty when the PO comes directly from the client.');
+ note.className='field-note';get('details').append(note);
  const project=get('form').elements.namedItem('projectId');
  const engineers=get('form').elements.namedItem('engineerId');
  project.onchange=()=>{
@@ -238,7 +277,7 @@ function openRecords(mode,title){
 get('assignments').onclick=()=>openRecords('assignments','Assignment Records');
 get('history').onclick=()=>openRecords('history','Invoice History');
 get('assignmentSearch').oninput=renderAssignments;
-get('closeAssignments').onclick=()=>{get('assignmentDialog').close();get('title').scrollIntoView({block:'start'});};
+get('closeAssignments').onclick=()=>{get('assignmentDialog').close();openWorkspace('dashboard');workspaceTabs[0].focus();};
 get('form').onsubmit=async event=>{
  event.preventDefault();if(busy)return;busy=true;get('save').disabled=true;get('error').textContent='';
  try{
