@@ -2,14 +2,14 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Invoice Tracking | Riddhi ERP</title>
+<title>User Dashboard | Invoice Tracking</title>
 <style>
 :root{font:16px system-ui,sans-serif;color:#192843;background:#eef2f8}*{box-sizing:border-box}body{margin:0}header{background:#11253f;color:white;padding:18px max(4vw,16px);display:flex;justify-content:space-between;gap:12px;align-items:center}header a{color:#fff}main{max-width:1440px;margin:auto;padding:24px max(4vw,16px)}h1{margin:0 0 18px}h2{margin-top:0}.top,.filters,.fields,.metrics{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px}.top{justify-content:space-between}.metrics button{background:white;color:#173961;text-align:left;flex:1;min-width:150px;border:1px solid #ccd8e6}.metrics strong{display:block;font-size:1.4rem}button,input,select,textarea{font:inherit;border-radius:7px;padding:9px 12px}input,select,textarea{border:1px solid #abbad0;width:100%}.filters input{flex:2 1 220px}.filters select{flex:1 1 165px}button,.button{background:#1859bd;color:white;border:0;cursor:pointer;font:inherit;border-radius:7px;padding:9px 12px;display:inline-block;text-decoration:none}button:disabled{opacity:.5;cursor:wait}button.secondary{background:#e8eef8;color:#19395f}.table{overflow-x:auto;background:white;border:1px solid #d6dfea;border-radius:12px}table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:12px;border-bottom:1px solid #e2e8f0}th{background:#e4ecf6;white-space:nowrap}.badge{display:inline-block;background:#fff0ca;color:#654300;padding:4px 8px;border-radius:12px}.badge.paid{background:#dcfce7;color:#14532d}dialog{max-width:680px;width:calc(100% - 24px);border:0;border-radius:14px;padding:22px;color:#192843}dialog::backdrop{background:#0f213a99}label{display:grid;gap:5px;flex:1 1 210px}.detail{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:16px 0}.detail span{display:block;color:#425471;font-size:.86rem}.empty{padding:20px}.message{color:#8f2c20}.visually-hidden{position:absolute;clip-path:inset(50%)}[hidden]{display:none!important}@media(max-width:650px){header{flex-wrap:wrap}.table{background:transparent;border:0}table,tbody,tr,td{display:block}thead{position:absolute;clip-path:inset(50%)}tr{background:#fff;border:1px solid #d6dfea;border-radius:10px;margin-bottom:10px;padding:8px}td{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px;text-align:right;overflow-wrap:anywhere}td::before{content:attr(data-label);color:#425471;text-align:left}td:last-child{border:0}}
 </style>
-<header><strong id="brand">Riddhi ERP</strong></header>
+<header><strong id="brand">User Dashboard</strong></header>
 <main>
 <p>Browser workspace · Records are stored on this device</p>
-<h1 id="title">Invoice Inbox</h1>
+<h1 id="title">User Dashboard</h1>
 <div id="metrics" class="metrics"></div>
 <div class="filters"><label><span class="visually-hidden">Search invoices</span><input id="search" placeholder="Search invoice, PO/CRO, project or vendor"></label><label><span class="visually-hidden">Status</span><select id="filter"></select></label><label>Work queue<select id="workQueue"><option value="all">All invoices</option><option value="mine">Needs my action</option><option value="waiting">Waiting on other team</option><option value="paid">Paid</option></select></label><label>Company<select id="companyFilter" aria-label="Filter by company"></select></label></div>
 <p id="message" class="message" role="status"></p>
@@ -68,7 +68,7 @@ function render(){
  for(const item of visible){
   const row=make('tr');
   const rule=rules[item.status];
-  const pending=rule?(rule[0]==='both'?'Approval / Processing team':rule[0]==='khan'?'Approval team':'Riddhi ERP'):item.status==='Paid'?'Complete':'Review';
+  const pending=rule?(rule[0]==='both'?'Approval / Processing team':rule[0]==='khan'?'Approval team':'User team'):item.status==='Paid'?'Complete':'Review';
   const badge=make('span',statusLabel(item.status));badge.className='badge'+(item.status==='Paid'?' paid':'');
   const action=make('button',canAct(rule)?rule[2]:'View Details');action.onclick=()=>openInvoice(item);
   [item.project,item.po,item.invoice,item.company,item.brand,date(item.date),rupees(item.amount),item.acs,badge,pending,action].forEach((value,index)=>{
@@ -127,7 +127,7 @@ function openInvoice(item){
  }
  const history=state.history.filter(entry=>entry[0]===item.id);
  if(history.length){details.append(make('h3','Update history'));const list=make('ol');
-  for(const [,role,action,time,status] of history)list.append(make('li',[eventNames[action]||action,role==='khan'?'Approval team':'Riddhi ERP',new Date(time).toLocaleString(),statusLabel(status)].filter(Boolean).join(' · ')));
+  for(const [,role,action,time,status] of history)list.append(make('li',[eventNames[action]||action,role==='khan'?'Approval team':'User team',new Date(time).toLocaleString(),statusLabel(status)].filter(Boolean).join(' · ')));
   details.append(list);
  }
 }
