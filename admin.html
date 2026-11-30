@@ -9,14 +9,14 @@
 <header><strong id="brand">Riddhi ERP</strong><nav><a href="./admin.html">Khan Admin</a> · <a href="./user.html">Riddhi User</a></nav></header>
 <main>
 <p>Demo workspace. Use sample invoices. Updates are shared between the two pages in this browser.</p>
-<div class="top"><h1 id="title">Invoice Tracking</h1><button id="create" hidden>+ Upload Invoice</button></div>
+<div class="top"><h1 id="title">Invoice Tracking</h1><div class="top" id="adminActions" hidden><button id="project" class="secondary">+ Add Project</button><button id="engineer" class="secondary">+ Add Engineer</button><button id="po" class="secondary">+ Add PO</button><button id="create">+ Upload Invoice</button></div></div>
 <div id="metrics" class="metrics"></div>
 <div class="filters"><label><span class="visually-hidden">Search invoices</span><input id="search" placeholder="Search invoice, PO/CRO or project"></label><label><span class="visually-hidden">Status</span><select id="filter"></select></label></div>
 <p id="message" class="message" role="status"></p>
-<div class="table"><table><thead><tr><th>Project</th><th>PO/CRO</th><th>Invoice</th><th>Invoice Date</th><th>Amount</th><th>SS Number</th><th>Current Status</th><th>Pending With</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table><p id="empty" class="empty" hidden>No invoices match this view.</p></div>
+<div class="table"><table><thead><tr><th>Project</th><th>PO/CRO</th><th>Invoice</th><th>Company</th><th>Invoice Date</th><th>Amount</th><th>SS Number</th><th>Current Status</th><th>Pending With</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table><p id="empty" class="empty" hidden>No invoices match this view.</p></div>
 </main>
 <dialog id="dialog"><div class="top"><h2 id="dialogTitle">Invoice Details</h2><button id="close" class="secondary" type="button">Close</button></div><div id="details"></div><form id="form"><div id="fields" class="fields"></div><p id="error" class="message" role="alert"></p><button id="save">Save</button></form></dialog>
-<script src="./demo.js?v=2"></script>
+<script src="./demo.js?v=3"></script>
 <script>
 const get = id => document.getElementById(id);
 const make = (tag,text) => { const node=document.createElement(tag); if(text!=null) node.textContent=text; return node; };
@@ -38,7 +38,7 @@ const statusLabels={
 const statusLabel=status=>statusLabels[status]||status;
 const canAct=rule=>rule && (rule[0]==='both'||rule[0]===state.role);
 const eventNames={create:'Invoice received',acs_done:'SS Submitted',acs_update:'SS Updated',acs_approve:'Previous SS Approval',vim_submit:'VIM Submitted',vim_update:'VIM Number Updated',vim_approve:'VIM Approved',pay:'Payment recorded'};
-const labels=['Project','PO/CRO','Invoice','Invoice Date','Amount','SS Number','Current Status','Pending With','Action'];
+const labels=['Project','PO/CRO','Invoice','Company','Invoice Date','Amount','SS Number','Current Status','Pending With','Action'];
 const money=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'});
 const rupees=value=>typeof value==='number'?money.format(value):value;
 const date=value=>typeof value==='string' && /^\d{4}-\d{2}-\d{2}/.test(value)?value.slice(0,10).split('-').reverse().join('-'):value;
@@ -48,7 +48,7 @@ function render(){
  const khan=state.role==='khan';
  get('brand').textContent=khan?'Khan Engineering':'Riddhi ERP';
  get('title').textContent=khan?'Invoice Pipeline':'Invoice Inbox';
- get('create').hidden=!khan;
+ get('adminActions').hidden=!khan;
  get('metrics').replaceChildren();
  for(const status of khan?['ACS Pending','Pending VIM Approval','Payment Pending','Partially Paid']:['Pending Submission','ACS Pending','Create VIM']){
   const card=make('button',statusLabel(status));
@@ -59,7 +59,7 @@ function render(){
  get('rows').replaceChildren();
  const query=get('search').value.trim().toLowerCase();
  const status=get('filter').value;
- const visible=state.invoices.filter(item=>(status==='All statuses'||item.status===status)&&[item.project,item.po,item.invoice,item.company,item.acs,item.vim].some(value=>String(value??'').toLowerCase().includes(query)));
+ const visible=state.invoices.filter(item=>(status==='All statuses'||item.status===status)&&[item.project,item.po,item.invoice,item.company,item.engineerEmail,item.acs,item.vim].some(value=>String(value??'').toLowerCase().includes(query)));
  get('empty').hidden=visible.length>0;
  for(const item of visible){
   const row=make('tr');
@@ -67,7 +67,7 @@ function render(){
   const pending=rule?(rule[0]==='both'?'Khan Admin / Riddhi User':rule[0]==='khan'?'Khan Engineering':'Riddhi ERP'):item.status==='Paid'?'Complete':'Review';
   const badge=make('span',statusLabel(item.status));badge.className='badge'+(item.status==='Paid'?' paid':'');
   const action=make('button',canAct(rule)?rule[2]:'View Details');action.onclick=()=>openInvoice(item);
-  [item.project,item.po,item.invoice,date(item.date),rupees(item.amount),item.acs,badge,pending,action].forEach((value,index)=>{
+  [item.project,item.po,item.invoice,item.company,date(item.date),rupees(item.amount),item.acs,badge,pending,action].forEach((value,index)=>{
    const cell=make('td');cell.dataset.label=labels[index];cell.append(value??'—');row.append(cell);
   });
   get('rows').append(row);
@@ -80,9 +80,13 @@ async function load(){
 }
 function fields(spec){
  get('fields').replaceChildren();
- for(const [name,type='text',required=true] of spec){
-  const label=make('label',name[0].toUpperCase()+name.slice(1));
-  const input=make('input');input.name=name;input.type=type;input.required=required;
+ for(const [name,type='text',required=true,options=[]] of spec){
+  const label=make('label',({poId:'Purchase order',projectId:'Project',engineerId:'Engineer email'})[name]||name[0].toUpperCase()+name.slice(1));
+  const input=make(type==='select'?'select':'input');input.name=name;input.required=required;
+  if(type==='select'){
+   const placeholder=make('option','Select an option');placeholder.value='';input.append(placeholder);
+   for(const [value,text] of options){const option=make('option',text);option.value=value;input.append(option);}
+  }else{input.type=type;}
   if(type==='number'){input.min='0.01';input.step='0.01';}
   if(type==='file')input.accept='application/pdf,.pdf';
   label.append(input);get('fields').append(label);
@@ -97,7 +101,7 @@ function openInvoice(item){
  const rule=rules[item.status], allowed=canAct(rule);
  show('Invoice '+item.invoice,allowed?rule[1]:null,allowed?rule[3]:[],item);
  const detail=make('div');detail.className='detail';
- const values={'Company':item.company,'Project':item.project,'PO/CRO':item.po,'Invoice date':date(item.date),'Invoice amount':rupees(item.amount),
+ const values={'Company':item.company,'Engineer email':item.engineerEmail,'Project':item.project,'PO/CRO':item.po,'Invoice date':date(item.date),'Invoice amount':rupees(item.amount),
  'Current status':statusLabel(item.status),'SS submitted':date(item.aribaDate),'SS number':item.acs,'SS date':date(item.acsDate),'VIM submitted':date(item.vimSubmittedDate),'VIM / BIN number':item.vim,'VIM date':date(item.vimDate),
  'Original SES':item.ses,'Original SES date':date(item.sesDate),'Original VIM':item.legacyVim,'Original VIM date':date(item.legacyVimDate),'Original payment status':item.legacyPayment,
  'Paid amount':rupees(item.paidAmount),'Outstanding':typeof item.amount==='number'?rupees(item.amount-(item.paidAmount||0)):null,'Payment date':date(item.paymentDate),'Payment reference':item.paymentRef,'Approver email':item.approver,'Remarks':item.remarks};
@@ -125,7 +129,33 @@ function openInvoice(item){
 }
 get('search').oninput=render;get('filter').onchange=render;
 get('close').onclick=()=>get('dialog').close();
-get('create').onclick=()=>show('Upload Invoice','create',[['company'],['project'],['po'],['invoice'],['invoice date','date'],['amount','number'],['attachment','file'],['remarks','text',false]]);
+get('project').onclick=()=>show('Add Project','add_project',[['company'],['project name']]);
+get('engineer').onclick=()=>show('Add Engineer','add_engineer',[['company'],['engineer email','email']]);
+get('po').onclick=()=>{
+ if(!state.projects.length||!state.engineers.length){get('message').textContent='Add a project and an engineer first.';return;}
+ const projects=state.projects.map(row=>[row.id,row.company+' · '+row.name]);
+ show('Add Purchase Order','add_po',[['projectId','select',true,projects],['PO number'],['engineerId','select']]);
+ const project=get('form').elements.namedItem('projectId');
+ const engineers=get('form').elements.namedItem('engineerId');
+ project.onchange=()=>{
+  const company=state.projects.find(row=>row.id===project.value)?.company;
+  const placeholder=make('option','Select an engineer');placeholder.value='';
+  engineers.replaceChildren(placeholder);
+  for(const row of state.engineers.filter(row=>row.company.toLowerCase()===company?.toLowerCase())){
+   const option=make('option',row.email);option.value=row.id;engineers.append(option);
+  }
+  get('error').textContent=company&&engineers.length===1?'Add an engineer for '+company+' first.':'';
+ };
+};
+get('create').onclick=()=>{
+ if(!state.orders.length){get('message').textContent='Add a PO before uploading an invoice.';return;}
+ const orders=state.orders.map(row=>{
+  const project=state.projects.find(item=>item.id===row.projectId);
+  const engineer=state.engineers.find(item=>item.id===row.engineerId);
+  return [row.id,[row.number,project?.company,project?.name,engineer?.email].filter(Boolean).join(' · ')];
+ });
+ show('Upload Invoice','create',[['poId','select',true,orders],['invoice'],['invoice date','date'],['amount','number'],['attachment','file'],['remarks','text',false]]);
+};
 get('form').onsubmit=async event=>{
  event.preventDefault();if(busy)return;busy=true;get('save').disabled=true;get('error').textContent='';
  try{

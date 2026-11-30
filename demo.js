@@ -7,6 +7,15 @@ const demoSteps = {
  vim_approve:['khan','Pending VIM Approval','Payment Pending'],
  pay:['khan','Payment Pending','Paid']
 };
+function seedMasters(data){
+ data.projects??=[{id:'project-demo',company:'Sample Engineering',name:'Workshop Expansion'}];
+ data.engineers??=[{id:'engineer-demo',company:'Sample Engineering',email:'engineer@example.com'}];
+ data.orders??=[{id:'po-demo',projectId:'project-demo',engineerId:'engineer-demo',number:'PO-DEMO-101'}];
+ for(const invoice of data.invoices){
+  if(invoice.id==='demo-1'&&!invoice.engineerEmail)invoice.engineerEmail='engineer@example.com';
+ }
+ return data;
+}
 function demoRead(){
  const saved=localStorage.getItem(storageKey);
  if(saved){
@@ -14,10 +23,10 @@ function demoRead(){
   for(const invoice of data.invoices){
    if(invoice.status==='Pending ACS Approval')invoice.status='Create VIM';
   }
-  return data;
+  return seedMasters(data);
  }
  const invoice={id:'demo-1',company:'Sample Engineering',project:'Workshop Expansion',po:'PO-DEMO-101',invoice:'INV-DEMO-001',date:'2026-11-30',amount:85000,status:'Pending Submission',version:1,pdf:'./sample-invoice.pdf'};
- return {invoices:[invoice],history:[[invoice.id,'khan','create','2026-11-30T09:00:00Z',invoice.status]]};
+ return seedMasters({invoices:[invoice],history:[[invoice.id,'khan','create','2026-11-30T09:00:00Z',invoice.status]]});
 }
 function required(body,key){
  const value=String(body[key]??'').trim();
@@ -29,16 +38,45 @@ function cents(body,key){
  if(!/^\d{1,12}(\.\d{1,2})?$/.test(value)||Number(value)<=0)throw Error('Enter a valid '+key+'.');
  return Math.round(Number(value)*100);
 }
+function sameText(first,second){
+ return first.toLowerCase()===second.toLowerCase();
+}
+function addMaster(data,body){
+ if(demoRole!=='khan')throw Error('Only Khan Admin can add master records.');
+ const id=crypto.randomUUID();
+ if(body.action==='add_project'){
+  const company=required(body,'company'),name=required(body,'project name');
+  if(data.projects.some(row=>sameText(row.company,company)&&sameText(row.name,name)))throw Error('This project already exists for the company.');
+  data.projects.push({id,company,name});
+ }else if(body.action==='add_engineer'){
+  const company=required(body,'company'),email=required(body,'engineer email').toLowerCase();
+  if(!/^\S+@[^\s@]+\.[^\s@]+$/.test(email)||email.split('@').length!==2)throw Error('Enter a valid engineer email.');
+  if(data.engineers.some(row=>sameText(row.company,company)&&row.email===email))throw Error('This engineer already exists for the company.');
+  data.engineers.push({id,company,email});
+ }else{
+  const project=data.projects.find(row=>row.id===body.projectId);
+  const engineer=data.engineers.find(row=>row.id===body.engineerId);
+  if(!project||!engineer||!sameText(project.company,engineer.company))throw Error('Choose a project and an engineer from the same company.');
+  const number=required(body,'PO number');
+  if(data.orders.some(row=>row.projectId===project.id&&sameText(row.number,number)))throw Error('This PO already exists for the project.');
+  data.orders.push({id,projectId:project.id,engineerId:engineer.id,number});
+ }
+}
 function applyDemo(data,body){
  const action=body.action;
+ if(['add_project','add_engineer','add_po'].includes(action))return addMaster(data,body);
  let invoice;
  if(action==='create'){
   if(demoRole!=='khan')throw Error('Upload invoices from Khan Admin.');
-  const company=required(body,'company'),po=required(body,'po'),number=required(body,'invoice');
+  const order=data.orders.find(row=>row.id===body.poId);
+  const project=data.projects.find(row=>row.id===order?.projectId);
+  const engineer=data.engineers.find(row=>row.id===order?.engineerId);
+  if(!project||!engineer)throw Error('Choose an existing PO.');
+  const company=project.company,po=order.number,number=required(body,'invoice');
   if(data.invoices.some(row=>[row.company,row.po,row.invoice].every((value,index)=>value.toLowerCase()===[company,po,number][index].toLowerCase())))throw Error('This invoice already exists for this PO.');
   const attachment=required(body,'attachment');
   if(!attachment.startsWith('JVBERi0')||attachment.length>2800000)throw Error('Choose a sample PDF up to 2 MB.');
-  invoice={id:crypto.randomUUID(),company,po,invoice:number,project:required(body,'project'),date:required(body,'invoice date'),amount:cents(body,'amount')/100,remarks:body.remarks,pdf:'data:application/pdf;base64,'+attachment,status:'Pending Submission',version:1};
+  invoice={id:crypto.randomUUID(),company,po,invoice:number,project:project.name,poId:order.id,engineerEmail:engineer.email,date:required(body,'invoice date'),amount:cents(body,'amount')/100,remarks:body.remarks,pdf:'data:application/pdf;base64,'+attachment,status:'Pending Submission',version:1};
   data.invoices.push(invoice);
  }else{
   invoice=data.invoices.find(row=>row.id===body.id);
