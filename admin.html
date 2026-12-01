@@ -23,8 +23,8 @@ header{padding:15px 24px;position:sticky;top:0;z-index:1}header strong{font-size
 <section class="workspace-view" id="dashboardView">
 <h1 id="title">Invoice Pipeline</h1>
 <div id="metrics" class="metrics"></div>
-<div class="filters"><label><span class="visually-hidden">Search invoices</span><input id="search" placeholder="Search invoice, PO/CRO, project or vendor"></label><label><span class="visually-hidden">Status</span><select id="filter"></select></label><label>Work queue<select id="workQueue"><option value="all">All invoices</option><option value="mine">Needs my action</option><option value="waiting">Waiting on other team</option><option value="paid">Paid</option></select></label><label>Company<select id="companyFilter" aria-label="Filter by company"></select></label></div>
-<div class="table"><table><thead><tr><th>Project</th><th>PO/CRO</th><th>Invoice</th><th>Client Company</th><th>Vendor</th><th>Invoice Date</th><th>Amount</th><th>SS Number</th><th>Current Status</th><th>Pending With</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table><p id="empty" class="empty" hidden>No invoices match this view.</p></div>
+<div class="filters"><label><span class="visually-hidden">Search invoices</span><input id="search" placeholder="Search invoice number, PO/CRO or vendor"></label><label><span class="visually-hidden">Status</span><select id="filter"></select></label><label>Work queue<select id="workQueue"><option value="all">All invoices</option><option value="mine">Needs my action</option><option value="waiting">Waiting on other team</option><option value="paid">Paid</option></select></label><label>Company<select id="companyFilter" aria-label="Filter by company"></select></label><label>Vendor<select id="vendorFilter"></select></label><button type="button" id="resetFilters" class="secondary">Clear filters</button></div>
+<div class="table"><table><thead><tr><th>Project</th><th>PO/CRO</th><th>Invoice</th><th>Client Company</th><th>Vendor</th><th>Invoice Date</th><th>Amount</th><th>SS Number</th><th>Current Status</th><th>Pending With</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table><p id="empty" class="empty" hidden>No invoices match. Clear filters to search all invoices.</p></div>
 </section>
 <section class="workspace-view" id="invoicesView" hidden>
 <h1>Invoices</h1><div class="task-list">
@@ -87,7 +87,16 @@ function render(){
  const savedCompany=companyFilter.value;
  companyFilter.replaceChildren(new Option('All companies',''),...state.companies.map(company=>new Option(company,company)));
  if(state.companies.includes(savedCompany))companyFilter.value=savedCompany;
- const invoices=state.invoices.filter(row=>!companyFilter.value||row.company.toLowerCase()===companyFilter.value.toLowerCase());
+ const companyInvoices=state.invoices.filter(row=>!companyFilter.value||String(row.company??'').toLowerCase()===companyFilter.value.toLowerCase());
+ const vendorFilter=get('vendorFilter'),savedVendor=vendorFilter.value;
+ const vendors=new Map();
+ for(const item of companyInvoices){
+  const name=String(item.brand??'').trim();
+  if(name)vendors.set(name.toLowerCase(),name);
+ }
+ vendorFilter.replaceChildren(new Option('All vendors',''),...[...vendors].sort((a,b)=>a[1].localeCompare(b[1])).map(([key,name])=>new Option(name,key)));
+ if(vendors.has(savedVendor))vendorFilter.value=savedVendor;
+ const invoices=vendorFilter.value?companyInvoices.filter(row=>String(row.brand??'').trim().toLowerCase()===vendorFilter.value):companyInvoices;
  if(get('assignmentDialog').open)renderAssignments();
  get('metrics').replaceChildren();
  for(const status of khan?['ACS Pending','Pending VIM Approval','Payment Pending','Partially Paid']:['Pending Submission','ACS Pending','Create VIM']){
@@ -98,10 +107,11 @@ function render(){
  }
  get('rows').replaceChildren();
  const query=get('search').value.trim().toLowerCase();
+ const invoiceQuery=query.replace(/[^a-z0-9]/g,'');
  const status=get('filter').value;
  const queue=get('workQueue').value;
  const visible=invoices.filter(item=>(queue==='all'||queue==='mine'&&canAct(rules[item.status])||
-  queue==='waiting'&&rules[item.status]&&!canAct(rules[item.status])||queue==='paid'&&item.status==='Paid')&&(status==='All statuses'||item.status===status)&&[item.project,item.po,item.invoice,item.company,item.brand,item.engineerEmail,item.acs,item.vim].some(value=>String(value??'').toLowerCase().includes(query)));
+  queue==='waiting'&&rules[item.status]&&!canAct(rules[item.status])||queue==='paid'&&item.status==='Paid')&&(status==='All statuses'||item.status===status)&&([item.project,item.po,item.invoice,item.company,item.brand,item.engineerEmail,item.acs,item.vim].some(value=>String(value??'').toLowerCase().includes(query))||Boolean(invoiceQuery)&&String(item.invoice??'').toLowerCase().replace(/[^a-z0-9]/g,'').includes(invoiceQuery)));
  get('empty').hidden=visible.length>0;
  for(const item of visible){
   const row=make('tr');
@@ -179,6 +189,11 @@ function openWorkspace(view){
  get('message').textContent='';
 }
 for(const tab of workspaceTabs)tab.onclick=()=>openWorkspace(tab.dataset.view);
+get('vendorFilter').onchange=render;
+get('resetFilters').onclick=()=>{
+ get('search').value='';get('companyFilter').value='';get('vendorFilter').value='';
+ get('filter').value='All statuses';get('workQueue').value='all';render();
+};
 get('search').oninput=render;get('filter').onchange=render;get('companyFilter').onchange=render;get('workQueue').onchange=()=>{get('filter').value='All statuses';render();};
 get('close').onclick=()=>get('dialog').close();
 const companyField=()=>['company','select',true,state.companies.map(company=>[company,company])];
