@@ -38,6 +38,10 @@ const statusLabels={
  'Payment Pending':'Waiting Payment',
 };
 const statusLabel=status=>statusLabels[status]||status;
+function approvalAssignee(item){
+ if(!['Pending SES Approval','Pending VIM Approval'].includes(item.status))return null;
+ return String(item.engineerEmail??'').trim()||String(item.approver??'').trim()||'Engineer not assigned';
+}
 const canAct=rule=>rule && (rule[0]==='both'||rule[0]===state.role);
 const eventNames={create:'Invoice received',acs_done:'SES Submitted',acs_update:'SES Updated',acs_approve:'SES Approved',ses_approve:'SES Approved',vim_submit:'VIM Submitted',vim_update:'VIM Number Updated',vim_approve:'VIM Approved',pay:'Payment recorded'};
 const labels=['Project','PO/CRO','Invoice','Client Company','Vendor','Invoice Date','Amount','SES Number','Current Status','Pending With','Action'];
@@ -80,11 +84,11 @@ function render(){
  for(const item of visible){
   const row=make('tr');
   const rule=rules[item.status];
-  const pending=rule?(rule[0]==='both'?'Approval / Processing team':rule[0]==='khan'?'Approval team':'User team'):item.status==='Paid'?'Complete':'Review';
+  const pending=approvalAssignee(item)??(rule?(rule[0]==='both'?'Approval / Processing team':rule[0]==='khan'?'Approval team':'User team'):item.status==='Paid'?'Complete':'Review');
   const badge=make('span',statusLabel(item.status));badge.className='badge'+(item.status==='Paid'?' paid':'');
   const action=make('button',canAct(rule)?rule[2]:'View Details');action.onclick=()=>openInvoice(item);
   [item.project,item.po,item.invoice,item.company,item.brand,date(item.date),rupees(item.amount),item.acs,badge,pending,action].forEach((value,index)=>{
-   const cell=make('td');cell.dataset.label=labels[index];cell.append(value??'—');row.append(cell);
+   const cell=make('td');cell.dataset.label=labels[index];if(labels[index]==='Pending With')cell.style.overflowWrap='anywhere';cell.append(value??'—');row.append(cell);
   });
   get('rows').append(row);
  }
@@ -118,7 +122,7 @@ function openInvoice(item){
  show('Invoice '+item.invoice,allowed?rule[1]:null,allowed?rule[3]:[],item);
  const detail=make('div');detail.className='detail';
  const values={'Client company':item.company,'Vendor':item.brand||null,'Engineer email':item.engineerEmail,'Project':item.project,'PO/CRO':item.po,'Invoice date':date(item.date),'Invoice amount':rupees(item.amount),
- 'Current status':statusLabel(item.status),'SES submitted':date(item.aribaDate),'SES number':item.acs,'SES date':date(item.acsDate),'VIM submitted':date(item.vimSubmittedDate),'VIM / BIN number':item.vim,'VIM date':date(item.vimDate),
+ 'Current status':statusLabel(item.status),'Approval pending with':approvalAssignee(item),'SES submitted':date(item.aribaDate),'SES number':item.acs,'SES date':date(item.acsDate),'VIM submitted':date(item.vimSubmittedDate),'VIM / BIN number':item.vim,'VIM date':date(item.vimDate),
  'Original SES':item.ses,'Original SES date':date(item.sesDate),'Original VIM':item.legacyVim,'Original VIM date':date(item.legacyVimDate),'Original payment status':item.legacyPayment,
  'Paid amount':rupees(item.paidAmount),'Outstanding':typeof item.amount==='number'?rupees(item.amount-(item.paidAmount||0)):null,'Payment date':date(item.paymentDate),'Payment reference':item.paymentRef,'Approver email':item.approver,'Remarks':item.remarks};
  for(const [key,value] of Object.entries(values)){const node=make('div');node.append(make('span',key),value??'—');detail.append(node);}
