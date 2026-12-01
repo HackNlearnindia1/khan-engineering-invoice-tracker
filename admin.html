@@ -24,7 +24,7 @@ header{padding:15px 24px;position:sticky;top:0;z-index:1}header strong{font-size
 <h1 id="title">Invoice Pipeline</h1>
 <div id="metrics" class="metrics"></div>
 <div class="filters"><label><span class="visually-hidden">Search invoices</span><input id="search" placeholder="Search invoice number, PO/CRO or vendor"></label><label><span class="visually-hidden">Status</span><select id="filter"></select></label><label>Work queue<select id="workQueue"><option value="all">All invoices</option><option value="mine">Needs my action</option><option value="waiting">Waiting on other team</option><option value="paid">Paid</option></select></label><label>Company<select id="companyFilter" aria-label="Filter by company"></select></label><label>Vendor<select id="vendorFilter"></select></label><button type="button" id="resetFilters" class="secondary">Clear filters</button></div>
-<div class="table"><table><thead><tr><th>Project</th><th>PO/CRO</th><th>Invoice</th><th>Client Company</th><th>Vendor</th><th>Invoice Date</th><th>Amount</th><th>SS Number</th><th>Current Status</th><th>Pending With</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table><p id="empty" class="empty" hidden>No invoices match. Clear filters to search all invoices.</p></div>
+<div class="table"><table><thead><tr><th>Project</th><th>PO/CRO</th><th>Invoice</th><th>Client Company</th><th>Vendor</th><th>Invoice Date</th><th>Amount</th><th>SES Number</th><th>Current Status</th><th>Pending With</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table><p id="empty" class="empty" hidden>No invoices match. Clear filters to search all invoices.</p></div>
 </section>
 <section class="workspace-view" id="invoicesView" hidden>
 <h1>Invoices</h1><div class="task-list">
@@ -50,29 +50,31 @@ header{padding:15px 24px;position:sticky;top:0;z-index:1}header strong{font-size
 <label>Search assignments<input id="assignmentSearch" placeholder="Client, vendor, project, PO, invoice or engineer email"></label>
 <div class="table"><table><thead><tr id="recordHeaders"></tr></thead><tbody id="assignmentRows"></tbody></table><p id="assignmentEmpty" class="empty" hidden>No records match.</p></div>
 </dialog>
-<script src="./demo.js?v=10"></script>
+<script src="./demo.js?v=11"></script>
 <script>
 const get = id => document.getElementById(id);
 const make = (tag,text) => { const node=document.createElement(tag); if(text!=null) node.textContent=text; return node; };
-const statuses=['Pending Submission','ACS Pending','Create VIM','Pending VIM Approval','Payment Pending','Partially Paid','Paid','Imported · Review'];
+const statuses=['Pending Submission','ACS Pending','Pending SES Approval','Create VIM','Pending VIM Approval','Payment Pending','Partially Paid','Paid','Imported · Review'];
 const rules={
- 'Pending Submission':['entry','acs_done','Submit SS',[['Ariba submission date','date']]],
- 'ACS Pending':['both','acs_update','Update SS Number',[['SS number'],['SS date','date']]],
+ 'Pending Submission':['entry','acs_done','Submit SES',[['Ariba submission date','date']]],
+ 'ACS Pending':['both','acs_update','Update SES Number',[['SS number'],['SS date','date']]],
+ 'Pending SES Approval':['both','ses_approve','Mark SES Approved',[]],
  'Create VIM':['entry','vim_submit','Submit VIM / BIN',[['VIM submission date','date'],['VIM number','text',false],['VIM date','date',false]]],
  'Pending VIM Approval':['khan','vim_approve','Mark VIM Approved',[]],
  'Payment Pending':['khan','pay','Record Payment',[['payment amount','number'],['payment date','date'],['payment reference']]],
 };
 rules['Partially Paid']=rules['Payment Pending'];
 const statusLabels={
- 'ACS Pending':'SS Submitted · Pending SS Number',
- 'Create VIM':'SS Updated · Pending VIM / BIN Submission',
+ 'ACS Pending':'SES Submitted · Pending SES Number',
+ 'Pending SES Approval':'SES Pending for Approval',
+ 'Create VIM':'SES Approved · Pending VIM / BIN Submission',
  'Pending VIM Approval':'VIM Submitted · Waiting for Approval',
  'Payment Pending':'Waiting Payment',
 };
 const statusLabel=status=>statusLabels[status]||status;
 const canAct=rule=>rule && (rule[0]==='both'||rule[0]===state.role);
-const eventNames={create:'Invoice received',acs_done:'SS Submitted',acs_update:'SS Updated',acs_approve:'Previous SS Approval',vim_submit:'VIM Submitted',vim_update:'VIM Number Updated',vim_approve:'VIM Approved',pay:'Payment recorded'};
-const labels=['Project','PO/CRO','Invoice','Client Company','Vendor','Invoice Date','Amount','SS Number','Current Status','Pending With','Action'];
+const eventNames={create:'Invoice received',acs_done:'SES Submitted',acs_update:'SES Updated',acs_approve:'SES Approved',ses_approve:'SES Approved',vim_submit:'VIM Submitted',vim_update:'VIM Number Updated',vim_approve:'VIM Approved',pay:'Payment recorded'};
+const labels=['Project','PO/CRO','Invoice','Client Company','Vendor','Invoice Date','Amount','SES Number','Current Status','Pending With','Action'];
 const money=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'});
 const rupees=value=>typeof value==='number'?money.format(value):value;
 const date=value=>typeof value==='string' && /^\d{4}-\d{2}-\d{2}/.test(value)?value.slice(0,10).split('-').reverse().join('-'):value;
@@ -99,7 +101,7 @@ function render(){
  const invoices=vendorFilter.value?companyInvoices.filter(row=>String(row.brand??'').trim().toLowerCase()===vendorFilter.value):companyInvoices;
  if(get('assignmentDialog').open)renderAssignments();
  get('metrics').replaceChildren();
- for(const status of khan?['ACS Pending','Pending VIM Approval','Payment Pending','Partially Paid']:['Pending Submission','ACS Pending','Create VIM']){
+ for(const status of khan?['ACS Pending','Pending SES Approval','Pending VIM Approval','Payment Pending','Partially Paid']:['Pending Submission','ACS Pending','Pending SES Approval','Create VIM']){
   const card=make('button',statusLabel(status));
   card.append(make('strong',invoices.filter(item=>item.status===status).length));
   card.onclick=()=>{get('workQueue').value='all';get('filter').value=status;render();};
@@ -133,7 +135,7 @@ async function load(){
 function fields(spec){
  get('fields').replaceChildren();
  for(const [name,type='text',required=true,options=[]] of spec){
-  const label=make('label',({poId:'Purchase order',projectId:'Project',brandId:'Vendor','brand name':'Vendor name',engineerId:'Engineer email'})[name]||name[0].toUpperCase()+name.slice(1));
+  const label=make('label',({poId:'Purchase order',projectId:'Project',brandId:'Vendor','SS number':'SES number','SS date':'SES date','brand name':'Vendor name',engineerId:'Engineer email'})[name]||name[0].toUpperCase()+name.slice(1));
   const input=make(type==='select'?'select':'input');input.name=name;input.required=required;
   if(type==='select'){
    const placeholder=make('option','Select an option');placeholder.value='';input.append(placeholder);
@@ -154,7 +156,7 @@ function openInvoice(item){
  show('Invoice '+item.invoice,allowed?rule[1]:null,allowed?rule[3]:[],item);
  const detail=make('div');detail.className='detail';
  const values={'Client company':item.company,'Vendor':item.brand||null,'Engineer email':item.engineerEmail,'Project':item.project,'PO/CRO':item.po,'Invoice date':date(item.date),'Invoice amount':rupees(item.amount),
- 'Current status':statusLabel(item.status),'SS submitted':date(item.aribaDate),'SS number':item.acs,'SS date':date(item.acsDate),'VIM submitted':date(item.vimSubmittedDate),'VIM / BIN number':item.vim,'VIM date':date(item.vimDate),
+ 'Current status':statusLabel(item.status),'SES submitted':date(item.aribaDate),'SES number':item.acs,'SES date':date(item.acsDate),'VIM submitted':date(item.vimSubmittedDate),'VIM / BIN number':item.vim,'VIM date':date(item.vimDate),
  'Original SES':item.ses,'Original SES date':date(item.sesDate),'Original VIM':item.legacyVim,'Original VIM date':date(item.legacyVimDate),'Original payment status':item.legacyPayment,
  'Paid amount':rupees(item.paidAmount),'Outstanding':typeof item.amount==='number'?rupees(item.amount-(item.paidAmount||0)):null,'Payment date':date(item.paymentDate),'Payment reference':item.paymentRef,'Approver email':item.approver,'Remarks':item.remarks};
  for(const [key,value] of Object.entries(values)){const node=make('div');node.append(make('span',key),value??'—');detail.append(node);}

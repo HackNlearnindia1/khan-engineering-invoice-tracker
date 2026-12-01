@@ -2,14 +2,23 @@ const demoRole = location.pathname.endsWith('/admin.html') ? 'khan' : 'entry';
 const storageKey = 'khan-pages-workspace-v2';
 const demoSteps = {
  acs_done:['entry','Pending Submission','ACS Pending'],
- acs_update:['both','ACS Pending','Create VIM'],
+ acs_update:['both','ACS Pending','Pending SES Approval'],
+ ses_approve:['both','Pending SES Approval','Create VIM'],
  vim_submit:['entry','Create VIM','Pending VIM Approval'],
  vim_approve:['khan','Pending VIM Approval','Payment Pending'],
  pay:['khan','Payment Pending','Paid']
 };
 function demoRead(){
  const saved=localStorage.getItem(storageKey);
- return saved?JSON.parse(saved):{companies:[],brands:[],projects:[],engineers:[],orders:[],invoices:[],history:[]};
+ if(!saved)return {companies:[],brands:[],projects:[],engineers:[],orders:[],invoices:[],history:[]};
+ const data=JSON.parse(saved);
+ const approved=new Set(data.history.filter(event=>['acs_approve','ses_approve'].includes(event[2])).map(event=>event[0]));
+ for(const invoice of data.invoices){
+  if(invoice.status==='Pending ACS Approval'||(invoice.status==='Create VIM'&&!approved.has(invoice.id))){
+   invoice.status='Pending SES Approval';
+  }
+ }
+ return data;
 }
 function required(body,key){
  const value=String(body[key]??'').trim();
