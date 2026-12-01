@@ -40,6 +40,8 @@ header{padding:15px 24px;position:sticky;top:0;z-index:1}header strong{font-size
 </div></section>
 <section class="workspace-view" id="recordsView" hidden>
 <h1>Records</h1><div class="task-list">
+<button id="migrationBackup" type="button"><strong>Download Migration Backup</strong><span>Save this browser’s invoices, PDFs, master records and history for migration.</span></button>
+<button id="invoiceCsv" type="button"><strong>Download Invoice CSV</strong><span>Open the current invoice list in Excel.</span></button>
 <button id="history" type="button"><strong>Invoice History</strong><span>See submission, approvals and payment updates.</span></button>
 <button id="assignments" type="button"><strong>Assignment Records</strong><span>Find the PO and engineer assigned to each invoice.</span></button>
 </div></section>
@@ -338,6 +340,28 @@ function openRecords(mode,title){
  renderAssignments();get('assignmentDialog').showModal();
 }
 get('assignments').onclick=()=>openRecords('assignments','Assignment Records');
+function downloadExport(data,filename,type){
+ const url=URL.createObjectURL(new Blob([data],{type}));
+ const link=make('a');link.href=url;link.download=filename;link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+get('migrationBackup').onclick=()=>{
+ const snapshot=demoRead();
+ const data={format:'khan-invoice-workspace',version:1,exportedAt:new Date().toISOString(),...snapshot};
+ downloadExport(JSON.stringify(data),'Khan-Migration-Backup.json','application/json');
+};
+get('invoiceCsv').onclick=()=>{
+ const columns={Company:'company',Vendor:'brand',Project:'project','PO / CRO':'po',Invoice:'invoice','Invoice date':'date',
+  Amount:'amount','Engineer email':'engineerEmail','Approver email':'approver','SES number':'acs','SES date':'acsDate',
+  'VIM number':'vim','VIM date':'vimDate',Status:'status','Paid amount':'paidAmount','Payment reference':'paymentRef',Remarks:'remarks'};
+ const escape=value=>{
+  let text=String(value??'');
+  if(typeof value==='string'&&/^[\s]*[=+@-]|^[\t\r\n]/.test(text))text="'"+text;
+  return '"'+text.replaceAll('"','""')+'"';
+ };
+ const rows=[Object.keys(columns),...demoRead().invoices.map(item=>Object.values(columns).map(key=>key==='status'?statusLabel(item[key]):item[key]))];
+ downloadExport('\ufeff'+rows.map(row=>row.map(escape).join(',')).join('\r\n'),'Khan-Invoices.csv','text/csv;charset=utf-8');
+};
 get('history').onclick=()=>openRecords('history','Invoice History');
 get('assignmentSearch').oninput=renderAssignments;
 get('closeAssignments').onclick=()=>{get('assignmentDialog').close();openWorkspace('dashboard');workspaceTabs[0].focus();};
